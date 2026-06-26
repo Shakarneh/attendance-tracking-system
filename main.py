@@ -1,6 +1,10 @@
 from fastapi import FastAPI
 from database import engine, Base
 
+# Импортируем пакет моделей, чтобы SQLAlchemy зарегистрировал все таблицы
+# до вызова Base.metadata.create_all() ниже.
+import models  # noqa: F401
+
 # Создаём экземпляр приложения FastAPI
 # title и description отображаются на странице документации /docs
 app = FastAPI(
