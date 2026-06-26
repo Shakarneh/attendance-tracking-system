@@ -5,6 +5,9 @@ from database import engine, Base
 # до вызова Base.metadata.create_all() ниже.
 import models  # noqa: F401
 
+from utils.bootstrap import create_default_admin
+from routers import auth
+
 # Создаём экземпляр приложения FastAPI
 # title и description отображаются на странице документации /docs
 app = FastAPI(
@@ -16,6 +19,19 @@ app = FastAPI(
 # Создаём все таблицы в базе данных при запуске
 # Если таблицы уже существуют — ничего не произойдёт
 Base.metadata.create_all(bind=engine)
+
+
+@app.on_event("startup")
+def on_startup():
+    """
+    Действия при запуске приложения.
+    Создаёт администратора по умолчанию, если его ещё нет.
+    """
+    create_default_admin()
+
+
+# Подключаем роутеры (группы эндпоинтов)
+app.include_router(auth.router)
 
 
 @app.get("/")
