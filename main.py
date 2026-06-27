@@ -6,7 +6,7 @@ from database import engine, Base
 import models  # noqa: F401
 
 from utils.bootstrap import create_default_admin
-from routers import auth, teachers
+from routers import auth, teachers, courses, groups, students, schedule
 
 # Создаём экземпляр приложения FastAPI
 # title и description отображаются на странице документации /docs
@@ -33,6 +33,10 @@ def on_startup():
 # Подключаем роутеры (группы эндпоинтов)
 app.include_router(auth.router)
 app.include_router(teachers.router)
+app.include_router(courses.router)
+app.include_router(groups.router)
+app.include_router(students.router)
+app.include_router(schedule.router)
 
 
 @app.get("/")
