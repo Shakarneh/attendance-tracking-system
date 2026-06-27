@@ -5,9 +5,13 @@
 """
 
 from schemas.user import UserCreate, UserOut, Token
+from schemas.teacher import TeacherCreate, TeacherUpdate, TeacherOut
 
 __all__ = [
     "UserCreate",
     "UserOut",
     "Token",
+    "TeacherCreate",
+    "TeacherUpdate",
+    "TeacherOut",
 ]
