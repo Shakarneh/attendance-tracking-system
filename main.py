@@ -13,7 +13,7 @@ from config import BASE_DIR
 import models  # noqa: F401
 
 from utils.bootstrap import create_default_admin
-from routers import auth, teachers, courses, groups, students, schedule
+from routers import auth, users, teachers, courses, groups, students, schedule
 
 # Папка с фронтендом (HTML/CSS/JS).
 STATIC_DIR = os.path.join(BASE_DIR, "static")
@@ -55,6 +55,7 @@ def on_startup():
 
 # Подключаем роутеры (группы эндпоинтов)
 app.include_router(auth.router)
+app.include_router(users.router)
 app.include_router(teachers.router)
 app.include_router(courses.router)
 app.include_router(groups.router)
