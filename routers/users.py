@@ -22,10 +22,10 @@ router = APIRouter(
 )
 
 @router.post(
-    "",
-    response_model=UserOut,
-    status_code=status.HTTP_201_CREATED,
-    summary="Создать пользователя",
+    "",                                        # путь: "" + префикс "/api/users"
+    response_model=UserOut,                    # ответ фильтруется через UserOut
+    status_code=status.HTTP_201_CREATED,       # код успеха: 201
+    summary="Создать пользователя",            # подпись в /docs
 )
 def create_user(data: UserCreate, db: Session = Depends(get_db)):
     """
