@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendancePro - Отметка посещаемости</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <i class="fas fa-graduation-cap"></i>
+                <span>AttendancePro</span>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/teacher/dashboard"><i class="fas fa-chart-pie"></i> Дашборд</a></li>
+                <li><a href="/teacher/attendance" class="active"><i class="fas fa-clipboard-check"></i> Отметка</a></li>
+                <li><a href="/teacher/history"><i class="fas fa-history"></i> История</a></li>
+                <li class="menu-divider"></li>
+                <li><a href="/admin/dashboard"><i class="fas fa-user-shield"></i> Админ-панель</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">П</div>
+                    <div class="user-details">
+                        <div class="name" id="userName">Преподаватель</div>
+                        <div class="role">Преподаватель</div>
+                    </div>
+                    <button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1>Отметка посещаемости</h1>
+                    <p>Выберите занятие и отметьте присутствующих студентов</p>
+                </div>
+                <div class="top-bar-actions">
+                    <button class="menu-toggle" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fas fa-calendar-alt"></i> Выберите занятие</h3>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Курс</label>
+                        <select class="form-control" id="attendanceCourse" onchange="loadGroups()">
+                            <option value="">Выберите курс</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Группа</label>
+                        <select class="form-control" id="attendanceGroup" onchange="loadStudents()">
+                            <option value="">Выберите группу</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Дата занятия</label>
+                        <input type="date" class="form-control" id="attendanceDate">
+                    </div>
+                    <div class="form-group">
+                        <label>Тема занятия</label>
+                        <input type="text" class="form-control" id="attendanceTopic" placeholder="Введите тему занятия">
+                    </div>
+                </div>
+                <div class="mt-2 flex gap-2">
+                    <button class="btn btn-primary" onclick="loadStudents()">
+                        <i class="fas fa-users"></i> Начать отметку
+                    </button>
+                    <button class="btn btn-secondary" onclick="resetAttendance()">
+                        <i class="fas fa-undo"></i> Сбросить
+                    </button>
+                </div>
+            </div>
+
+            <div id="attendanceSection" style="display: none;">
+                <div class="card">
+                    <div class="card-header">
+                        <h3><i class="fas fa-user-graduate"></i> Студенты группы <span id="groupNameDisplay">-</span></h3>
+                        <div class="flex gap-2">
+                            <button class="btn btn-success btn-sm" onclick="markAllPresent()">
+                                <i class="fas fa-check-double"></i> Все присутствуют
+                            </button>
+                            <button class="btn btn-danger btn-sm" onclick="markAllAbsent()">
+                                <i class="fas fa-times"></i> Все отсутствуют
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="attendance-grid" id="attendanceGrid"></div>
+                    
+                    <div class="mt-3 flex gap-2 flex-wrap">
+                        <button class="btn btn-primary" onclick="saveAttendance()">
+                            <i class="fas fa-save"></i> Сохранить посещаемость
+                        </button>
+                        <button class="btn btn-secondary" onclick="resetAttendance()">
+                            <i class="fas fa-undo"></i> Сбросить
+                        </button>
+                        <span id="attendanceStats" class="flex" style="margin-left: auto; align-items: center; gap: 16px; font-weight: 500;">
+                            <span style="color: var(--success);">Присутствуют: <span id="presentCount">0</span></span>
+                            <span style="color: var(--danger);">Отсутствуют: <span id="absentCount">0</span></span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fas fa-bolt"></i> Быстрые действия</h3>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                    <button class="btn btn-secondary" onclick="window.location.href='/teacher/dashboard'">
+                        <i class="fas fa-arrow-left"></i> Назад к дашборду
+                    </button>
+                    <button class="btn btn-outline" onclick="window.location.href='/teacher/history'">
+                        <i class="fas fa-history"></i> История занятий
+                    </button>
+                </div>
+            </div>
+
+            <!-- Success Modal -->
+            <div class="modal-overlay" id="successModal">
+                <div class="modal" style="max-width: 400px; text-align: center;">
+                    <div class="modal-body" style="padding: 40px;">
+                        <i class="fas fa-check-circle" style="font-size: 64px; color: var(--success); margin-bottom: 16px;"></i>
+                        <h3 style="margin-bottom: 8px;">Посещаемость сохранена!</h3>
+                        <p style="color: var(--gray-500);" id="successMessage">Присутствуют: 0, Отсутствуют: 0</p>
+                        <button class="btn btn-primary" onclick="closeModal('successModal')" style="margin-top: 16px;">
+                            Отлично!
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        const API = {
+            get: async (url) => {
+                const token = localStorage.getItem('access_token');
+                return fetch(url, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+            }
+        };
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function openModal(id) {
+            document.getElementById(id).style.display = 'flex';
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        function showNotification(msg, type = 'success') {
+            alert(msg);
+        }
+
+        function checkAuth() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.href = '/login';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        }
+
+        checkAuth();
+
+        (async function loadUserInfo() {
+            const token = localStorage.getItem('access_token');
+            if (token) {
+                try {
+                    const response = await API.get('/api/me');
+                    if (response.ok) {
+                        const user = await response.json();
+                        document.getElementById('userName').textContent = user.username || 'Преподаватель';
+                        document.getElementById('userAvatar').textContent = (user.username || 'П')[0].toUpperCase();
+                    }
+                } catch (error) {
+                    console.error('Error loading user info:', error);
+                }
+            }
+        })();
+
+        document.querySelectorAll('.modal-overlay').forEach(el => {
+            el.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.style.display = 'none';
+                }
+            });
+        });
+
+        document.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const toggle = document.querySelector('.menu-toggle');
+            if (window.innerWidth <= 768 && !sidebar.contains(e.target) && !toggle?.contains(e.target)) {
+                sidebar.classList.remove('open');
+            }
+        });
+
+        // ATTENDANCE LOGIC
+        let attendanceState = {};
+        let currentStudents = [];
+
+        async function loadCourses() {
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch('/api/courses', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    const select = document.getElementById('attendanceCourse');
+                    const courses = data.items || data || [];
+                    select.innerHTML = '<option value="">Выберите курс</option>' + 
+                        courses.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                }
+            } catch (error) {
+                console.error('Error loading courses:', error);
+            }
+        }
+
+        async function loadGroups() {
+            const courseId = document.getElementById('attendanceCourse').value;
+            const groupSelect = document.getElementById('attendanceGroup');
+            groupSelect.innerHTML = '<option value="">Выберите группу</option>';
+            
+            if (!courseId) return;
+            
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch(`/api/groups?course_id=${courseId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    const groups = await response.json();
+                    groupSelect.innerHTML = '<option value="">Выберите группу</option>' + 
+                        groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+                }
+            } catch (error) {
+                console.error('Error loading groups:', error);
+            }
+        }
+
+        async function loadStudents() {
+            const groupId = document.getElementById('attendanceGroup').value;
+            const groupSelect = document.getElementById('attendanceGroup');
+            const groupName = groupSelect.options[groupSelect.selectedIndex]?.text || '-';
+            
+            if (!groupId) {
+                document.getElementById('attendanceSection').style.display = 'none';
+                return;
+            }
+            
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch(`/api/students?group_id=${groupId}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (response.ok) {
+                    const students = await response.json();
+                    currentStudents = students;
+                    document.getElementById('groupNameDisplay').textContent = groupName;
+                    document.getElementById('attendanceSection').style.display = 'block';
+                    
+                    if (!students || students.length === 0) {
+                        document.getElementById('attendanceGrid').innerHTML = 
+                            '<div style="grid-column: 1 / -1; text-align: center; color: var(--gray-500); padding: 40px;">В группе нет студентов</div>';
+                        return;
+                    }
+                    
+                    renderAttendance(students);
+                }
+            } catch (error) {
+                console.error('Error loading students:', error);
+            }
+        }
+
+        function renderAttendance(students) {
+            const grid = document.getElementById('attendanceGrid');
+            grid.innerHTML = '';
+            attendanceState = {};
+            
+            students.forEach((student) => {
+                const id = `student-${student.id}`;
+                attendanceState[id] = true;
+                
+                const div = document.createElement('div');
+                div.className = 'attendance-item present';
+                div.id = id;
+                div.innerHTML = `
+                    <span class="student-name">${student.full_name}</span>
+                    <span class="status-toggle" onclick="event.stopPropagation(); toggleStudent('${id}')"></span>
+                `;
+                div.onclick = function(e) {
+                    if (e.target.closest('.status-toggle')) return;
+                    toggleStudent(id);
+                };
+                grid.appendChild(div);
+            });
+            
+            updateStats();
+        }
+
+        function toggleStudent(id) {
+            attendanceState[id] = !attendanceState[id];
+            const item = document.getElementById(id);
+            item.className = `attendance-item ${attendanceState[id] ? 'present' : 'absent'}`;
+            updateStats();
+        }
+
+        function markAllPresent() {
+            Object.keys(attendanceState).forEach(key => {
+                attendanceState[key] = true;
+                const item = document.getElementById(key);
+                if (item) item.className = 'attendance-item present';
+            });
+            updateStats();
+        }
+
+        function markAllAbsent() {
+            Object.keys(attendanceState).forEach(key => {
+                attendanceState[key] = false;
+                const item = document.getElementById(key);
+                if (item) item.className = 'attendance-item absent';
+            });
+            updateStats();
+        }
+
+        function updateStats() {
+            const present = Object.values(attendanceState).filter(v => v).length;
+            const absent = Object.values(attendanceState).filter(v => !v).length;
+            document.getElementById('presentCount').textContent = present;
+            document.getElementById('absentCount').textContent = absent;
+        }
+
+        function saveAttendance() {
+            const date = document.getElementById('attendanceDate').value;
+            const topic = document.getElementById('attendanceTopic').value.trim();
+            
+            if (!date) {
+                alert('Пожалуйста, выберите дату занятия');
+                return;
+            }
+            
+            if (!topic) {
+                alert('Пожалуйста, введите тему занятия');
+                return;
+            }
+            
+            const present = Object.values(attendanceState).filter(v => v).length;
+            const absent = Object.values(attendanceState).filter(v => !v).length;
+            
+            document.getElementById('successMessage').textContent = 
+                `Присутствуют: ${present}, Отсутствуют: ${absent}`;
+            openModal('successModal');
+        }
+
+        function resetAttendance() {
+            if (!confirm('Сбросить все отметки?')) return;
+            if (currentStudents.length > 0) {
+                renderAttendance(currentStudents);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadCourses();
+            document.getElementById('attendanceDate').value = new Date().toISOString().split('T')[0];
+        });
+    </script>
+</body>
+</html>

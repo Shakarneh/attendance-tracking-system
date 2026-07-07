@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendancePro - Панель администратора</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <i class="fas fa-graduation-cap"></i>
+                <span>AttendancePro</span>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/admin/dashboard" class="active"><i class="fas fa-chart-pie"></i> Дашборд</a></li>
+                <li><a href="/admin/courses"><i class="fas fa-book"></i> Курсы</a></li>
+                <li><a href="/admin/groups"><i class="fas fa-users"></i> Группы</a></li>
+                <li><a href="/admin/students"><i class="fas fa-user-graduate"></i> Студенты</a></li>
+                <li><a href="/admin/teachers"><i class="fas fa-chalkboard-teacher"></i> Преподаватели</a></li>
+                <li><a href="/admin/schedule"><i class="fas fa-calendar-alt"></i> Расписание</a></li>
+                <li class="menu-divider"></li>
+                <li><a href="/admin/reports"><i class="fas fa-file-alt"></i> Отчеты</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">A</div>
+                    <div class="user-details">
+                        <div class="name" id="userName">Администратор</div>
+                        <div class="role">Администратор</div>
+                    </div>
+                    <button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1>Панель управления</h1>
+                    <p>Общая статистика по всем курсам и группам</p>
+                </div>
+                <div class="top-bar-actions">
+                    <button class="menu-toggle" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats-grid" id="statsGrid">
+                <div class="stat-card">
+                    <div class="stat-icon blue"><i class="fas fa-book"></i></div>
+                    <div class="stat-info">
+                        <h4>Всего курсов</h4>
+                        <div class="number" id="totalCourses">-</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon green"><i class="fas fa-users"></i></div>
+                    <div class="stat-info">
+                        <h4>Всего студентов</h4>
+                        <div class="number" id="totalStudents">-</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon purple"><i class="fas fa-chalkboard-teacher"></i></div>
+                    <div class="stat-info">
+                        <h4>Преподавателей</h4>
+                        <div class="number" id="totalTeachers">-</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon orange"><i class="fas fa-calendar-check"></i></div>
+                    <div class="stat-info">
+                        <h4>Занятий в расписании</h4>
+                        <div class="number" id="totalSchedules">-</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fas fa-bolt"></i> Быстрые действия</h3>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                    <button class="btn btn-primary" onclick="window.location.href='/admin/courses'">
+                        <i class="fas fa-plus"></i> Создать курс
+                    </button>
+                    <button class="btn btn-success" onclick="window.location.href='/admin/groups'">
+                        <i class="fas fa-plus"></i> Создать группу
+                    </button>
+                    <button class="btn btn-warning" onclick="window.location.href='/admin/students'">
+                        <i class="fas fa-user-plus"></i> Добавить студента
+                    </button>
+                    <button class="btn btn-secondary" onclick="window.location.href='/admin/schedule'">
+                        <i class="fas fa-calendar-plus"></i> Добавить расписание
+                    </button>
+                    <button class="btn btn-outline" onclick="window.location.href='/admin/reports'">
+                        <i class="fas fa-file-alt"></i> Сформировать отчет
+                    </button>
+                </div>
+            </div>
+
+            <!-- Recent Schedule -->
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fas fa-clock"></i> Ближайшие занятия</h3>
+                    <a href="/admin/schedule" class="btn btn-secondary btn-sm">Все занятия</a>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Время</th>
+                                <th>Курс</th>
+                                <th>Группа</th>
+                                <th>Преподаватель</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scheduleBody">
+                            <tr>
+                                <td colspan="5" style="text-align: center; color: var(--gray-500);">Загрузка...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        const API = {
+            get: async (url) => {
+                const token = localStorage.getItem('access_token');
+                return fetch(url, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+            }
+        };
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            const d = new Date(dateStr);
+            return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+
+        function formatTime(timeStr) {
+            if (!timeStr) return '-';
+            return timeStr.slice(0, 5);
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function showNotification(msg, type) {
+            alert(msg);
+        }
+
+        function checkAuth() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.href = '/login';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        }
+
+        checkAuth();
+
+        (async function loadUserInfo() {
+            const token = localStorage.getItem('access_token');
+            if (token) {
+                try {
+                    const response = await API.get('/api/me');
+                    if (response.ok) {
+                        const user = await response.json();
+                        document.getElementById('userName').textContent = user.username;
+                        document.getElementById('userAvatar').textContent = user.username[0].toUpperCase();
+                    }
+                } catch (error) {
+                    console.error('Error loading user info:', error);
+                }
+            }
+        })();
+
+        document.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const toggle = document.querySelector('.menu-toggle');
+            if (window.innerWidth <= 768 && !sidebar.contains(e.target) && !toggle?.contains(e.target)) {
+                sidebar.classList.remove('open');
+            }
+        });
+
+        async function loadStats() {
+            const token = localStorage.getItem('access_token');
+            try {
+                const coursesRes = await fetch('/api/courses', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (coursesRes.ok) {
+                    const data = await coursesRes.json();
+                    const courses = data.items || data || [];
+                    document.getElementById('totalCourses').textContent = courses.length;
+                }
+
+                const studentsRes = await fetch('/api/students', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (studentsRes.ok) {
+                    const students = await studentsRes.json();
+                    document.getElementById('totalStudents').textContent = students.length || 0;
+                }
+
+                const teachersRes = await fetch('/api/teachers', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (teachersRes.ok) {
+                    const teachers = await teachersRes.json();
+                    document.getElementById('totalTeachers').textContent = teachers.length || 0;
+                }
+
+                const scheduleRes = await fetch('/api/schedule', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (scheduleRes.ok) {
+                    const schedule = await scheduleRes.json();
+                    document.getElementById('totalSchedules').textContent = schedule.length || 0;
+                    
+                    const tbody = document.getElementById('scheduleBody');
+                    if (!schedule || schedule.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--gray-500);">Нет занятий в расписании</td></tr>';
+                    } else {
+                        const items = schedule.slice(0, 5);
+                        tbody.innerHTML = items.map(item => `
+                            <tr>
+                                <td>${formatDate(item.date)}</td>
+                                <td>${formatTime(item.start_time)} - ${formatTime(item.end_time)}</td>
+                                <td>Курс #${item.course_id}</td>
+                                <td>Группа #${item.group_id}</td>
+                                <td>Преподаватель #${item.teacher_id}</td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadStats);
+    </script>
+</body>
+</html>

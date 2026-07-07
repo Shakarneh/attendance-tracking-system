@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendancePro - Управление преподавателями</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <i class="fas fa-graduation-cap"></i>
+                <span>AttendancePro</span>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/admin/dashboard"><i class="fas fa-chart-pie"></i> Дашборд</a></li>
+                <li><a href="/admin/courses"><i class="fas fa-book"></i> Курсы</a></li>
+                <li><a href="/admin/groups"><i class="fas fa-users"></i> Группы</a></li>
+                <li><a href="/admin/students"><i class="fas fa-user-graduate"></i> Студенты</a></li>
+                <li><a href="/admin/teachers" class="active"><i class="fas fa-chalkboard-teacher"></i> Преподаватели</a></li>
+                <li><a href="/admin/schedule"><i class="fas fa-calendar-alt"></i> Расписание</a></li>
+                <li class="menu-divider"></li>
+                <li><a href="/admin/reports"><i class="fas fa-file-alt"></i> Отчеты</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">A</div>
+                    <div class="user-details">
+                        <div class="name" id="userName">Администратор</div>
+                        <div class="role">Администратор</div>
+                    </div>
+                    <button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1>Управление преподавателями</h1>
+                    <p>Добавление и управление преподавателями</p>
+                </div>
+                <div class="top-bar-actions">
+                    <button class="menu-toggle" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="card">
+                <div class="flex gap-2">
+                    <button class="btn btn-primary" onclick="openModal('addTeacherModal')">
+                        <i class="fas fa-user-plus"></i> Добавить преподавателя
+                    </button>
+                </div>
+            </div>
+
+            <div class="stats-grid" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));" id="teachersGrid">
+                <div style="grid-column: 1 / -1; text-align: center; color: var(--gray-500); padding: 20px;">Загрузка...</div>
+            </div>
+
+            <!-- Add Teacher Modal -->
+            <div class="modal-overlay" id="addTeacherModal">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h3><i class="fas fa-user-plus"></i> Добавить преподавателя</h3>
+                        <button class="modal-close" onclick="closeModal('addTeacherModal')">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="addTeacherForm">
+                            <div id="teacherError" class="alert alert-danger" style="display: none;"></div>
+                            
+                            <div class="form-group">
+                                <label>ФИО *</label>
+                                <input type="text" class="form-control" id="teacherName" placeholder="Иванов Иван Иванович" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Логин *</label>
+                                <input type="text" class="form-control" id="teacherUsername" placeholder="ivanov" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Пароль *</label>
+                                <input type="password" class="form-control" id="teacherPassword" placeholder="Минимум 6 символов" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Кафедра</label>
+                                <input type="text" class="form-control" id="teacherDepartment" placeholder="Кафедра ИТ">
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="closeModal('addTeacherModal')">Отмена</button>
+                        <button class="btn btn-primary" onclick="createTeacher()">Добавить преподавателя</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        const API = {
+            get: async (url) => {
+                const token = localStorage.getItem('access_token');
+                return fetch(url, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+            }
+        };
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function openModal(id) {
+            document.getElementById(id).style.display = 'flex';
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        function showNotification(msg, type = 'success') {
+            alert(msg);
+        }
+
+        function checkAuth() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.href = '/login';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        }
+
+        checkAuth();
+
+        (async function loadUserInfo() {
+            const token = localStorage.getItem('access_token');
+            if (token) {
+                try {
+                    const response = await API.get('/api/me');
+                    if (response.ok) {
+                        const user = await response.json();
+                        document.getElementById('userName').textContent = user.username;
+                        document.getElementById('userAvatar').textContent = user.username[0].toUpperCase();
+                    }
+                } catch (error) {
+                    console.error('Error loading user info:', error);
+                }
+            }
+        })();
+
+        document.querySelectorAll('.modal-overlay').forEach(el => {
+            el.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.style.display = 'none';
+                }
+            });
+        });
+
+        document.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const toggle = document.querySelector('.menu-toggle');
+            if (window.innerWidth <= 768 && !sidebar.contains(e.target) && !toggle?.contains(e.target)) {
+                sidebar.classList.remove('open');
+            }
+        });
+
+        // TEACHERS LOGIC
+        async function loadTeachers() {
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch('/api/teachers', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (response.ok) {
+                    const teachers = await response.json();
+                    const grid = document.getElementById('teachersGrid');
+                    
+                    if (!teachers || teachers.length === 0) {
+                        grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; color: var(--gray-500); padding: 40px;">Нет преподавателей</div>';
+                        return;
+                    }
+                    
+                    grid.innerHTML = teachers.map(teacher => `
+                        <div class="card" style="margin: 0;">
+                            <div class="flex" style="align-items: center; gap: 16px;">
+                                <div class="user-avatar" style="width: 56px; height: 56px; font-size: 20px; background: var(--primary);">
+                                    ${teacher.full_name ? teacher.full_name.charAt(0) : 'П'}
+                                </div>
+                                <div>
+                                    <h3 style="font-size: 18px;">${teacher.full_name || 'Без имени'}</h3>
+                                    <p style="color: var(--gray-500); font-size: 14px;">${teacher.user?.username || 'Пользователь'}</p>
+                                </div>
+                            </div>
+                            <div style="margin-top: 12px;">
+                                <span class="badge badge-info">${teacher.department || 'Без кафедры'}</span>
+                            </div>
+                            <div class="flex gap-2" style="margin-top: 12px;">
+                                <button class="btn btn-secondary btn-sm" onclick="editTeacher(${teacher.id})"><i class="fas fa-edit"></i></button>
+                                <button class="btn btn-danger btn-sm" onclick="deleteTeacher(${teacher.id})"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                console.error('Error loading teachers:', error);
+            }
+        }
+
+        async function createTeacher() {
+            const token = localStorage.getItem('access_token');
+            const errorDiv = document.getElementById('teacherError');
+            errorDiv.style.display = 'none';
+            
+            const fullName = document.getElementById('teacherName').value.trim();
+            const username = document.getElementById('teacherUsername').value.trim();
+            const password = document.getElementById('teacherPassword').value;
+            const department = document.getElementById('teacherDepartment').value.trim() || null;
+            
+            if (!fullName) {
+                errorDiv.textContent = 'Введите ФИО';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            if (!username) {
+                errorDiv.textContent = 'Введите логин';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            if (password.length < 6) {
+                errorDiv.textContent = 'Пароль должен быть минимум 6 символов';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            try {
+                const userRes = await fetch('/api/users', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        username,
+                        password,
+                        role: 'teacher'
+                    })
+                });
+                
+                if (!userRes.ok) {
+                    const error = await userRes.json();
+                    errorDiv.textContent = error.detail || 'Ошибка создания пользователя';
+                    errorDiv.style.display = 'block';
+                    return;
+                }
+                
+                const user = await userRes.json();
+                
+                const teacherRes = await fetch('/api/teachers', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        user_id: user.id,
+                        full_name: fullName,
+                        department: department
+                    })
+                });
+                
+                if (teacherRes.ok) {
+                    closeModal('addTeacherModal');
+                    loadTeachers();
+                    document.getElementById('addTeacherForm').reset();
+                    showNotification('Преподаватель добавлен!');
+                } else {
+                    const error = await teacherRes.json();
+                    errorDiv.textContent = error.detail || 'Ошибка создания профиля';
+                    errorDiv.style.display = 'block';
+                }
+            } catch (error) {
+                errorDiv.textContent = 'Ошибка соединения с сервером';
+                errorDiv.style.display = 'block';
+            }
+        }
+
+        async function deleteTeacher(id) {
+            if (!confirm('Удалить преподавателя?')) return;
+            
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch(`/api/teachers/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (response.ok) {
+                    loadTeachers();
+                    showNotification('Преподаватель удален', 'info');
+                } else {
+                    const error = await response.json();
+                    alert(error.detail || 'Ошибка удаления');
+                }
+            } catch (error) {
+                alert('Ошибка соединения с сервером');
+            }
+        }
+
+        function editTeacher(id) {
+            showNotification('Редактирование будет доступно в следующей версии', 'info');
+        }
+
+        document.addEventListener('DOMContentLoaded', loadTeachers);
+    </script>
+</body>
+</html>
