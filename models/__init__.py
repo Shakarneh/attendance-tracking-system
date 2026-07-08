@@ -18,6 +18,8 @@ from models.lesson import (
     STATUS_DONE,
     STATUS_CANCELLED,
 )
+from models.attendance import AttendanceRecord
+from models.attendance_log import AttendanceLog
 
 __all__ = [
     "User",
@@ -32,4 +34,6 @@ __all__ = [
     "STATUS_PLANNED",
     "STATUS_DONE",
     "STATUS_CANCELLED",
+    "AttendanceRecord",
+    "AttendanceLog",
 ]

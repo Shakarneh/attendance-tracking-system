@@ -2,7 +2,9 @@
 Роутер управления пользователями.
 
 Эндпоинты (доступны только администратору):
-  - POST /api/users — создать учётную запись пользователя.
+  - POST /api/users                — создать учётную запись пользователя.
+  - GET  /api/users                — список пользователей (логин, роль).
+  - PUT  /api/users/{id}/password  — сбросить пароль пользователя.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -10,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User, ROLE_ADMIN, ROLE_TEACHER
-from schemas import UserCreate, UserOut
+from schemas import UserCreate, UserOut, PasswordResetRequest
 from middleware.auth import require_admin
 from utils.security import hash_password
 
@@ -63,6 +65,40 @@ def create_user(data: UserCreate, db: Session = Depends(get_db)):
         is_active=True,
     )
     db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.get("", response_model=list[UserOut], summary="Список пользователей")
+def list_users(db: Session = Depends(get_db)):
+    """
+    Возвращает всех пользователей (логин, роль, активность), без паролей.
+    Полезно, чтобы узнать логин, соответствующий нужному преподавателю
+    (см. также GET /api/teachers — там username виден вместе с ФИО).
+    """
+    return db.query(User).order_by(User.username).all()
+
+
+@router.put(
+    "/{user_id}/password",
+    response_model=UserOut,
+    summary="Сбросить пароль пользователя",
+)
+def reset_password(user_id: int, data: PasswordResetRequest, db: Session = Depends(get_db)):
+    """
+    Администратор задаёт новый пароль для пользователя (например, если
+    исходный пароль преподавателя неизвестен). Полезно, чтобы зайти под
+    конкретным преподавателем: сбросить ему пароль на новый, известный вам,
+    и войти на /login с его логином.
+
+    Ошибки: 404 — пользователь не найден.
+    """
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+
+    user.password_hash = hash_password(data.new_password)
     db.commit()
     db.refresh(user)
     return user

@@ -30,5 +30,13 @@ class Student(Base):
     # Группа, в которой состоит студент.
     group = relationship("Group", back_populates="students")
 
+    # Отметки посещаемости этого студента по всем занятиям.
+    # Удаление студента удаляет все его отметки посещаемости.
+    attendance_records = relationship(
+        "AttendanceRecord",
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
+
     def __repr__(self):
         return f"<Student id={self.id} full_name={self.full_name!r}>"

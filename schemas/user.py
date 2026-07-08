@@ -35,3 +35,9 @@ class Token(BaseModel):
 
     access_token: str = Field(..., description="JWT-токен доступа")
     token_type: str = Field("bearer", description="Тип токена (всегда 'bearer')")
+
+
+class PasswordResetRequest(BaseModel):
+    """Тело запроса на сброс пароля пользователя администратором."""
+
+    new_password: str = Field(..., min_length=6, description="Новый пароль (минимум 6 символов)")
