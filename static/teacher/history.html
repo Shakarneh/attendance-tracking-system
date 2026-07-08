@@ -54,14 +54,16 @@
                 <div class="flex gap-2 flex-wrap">
                     <div class="search-box">
                         <i class="fas fa-search"></i>
-                        <input type="text" id="historySearch" placeholder="Поиск по теме или группе..." oninput="filterHistory()">
+                        <input type="text" id="historySearch" placeholder="Поиск по теме или группе (на этой странице)..." oninput="filterHistory()">
                     </div>
-                    <select class="form-control" id="historyCourse" style="width: auto;" onchange="filterHistory()">
-                        <option value="">Все курсы</option>
-                    </select>
-                    <select class="form-control" id="historyGroup" style="width: auto;" onchange="filterHistory()">
-                        <option value="">Все группы</option>
-                    </select>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label style="font-size: 12px;">С даты</label>
+                        <input type="date" class="form-control" id="historyDateFrom" onchange="loadHistory(1)">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label style="font-size: 12px;">По дату</label>
+                        <input type="date" class="form-control" id="historyDateTo" onchange="loadHistory(1)">
+                    </div>
                     <button class="btn btn-secondary btn-sm" onclick="resetFilters()">
                         <i class="fas fa-undo"></i> Сбросить
                     </button>
@@ -116,6 +118,11 @@
                             </tr>
                         </tbody>
                     </table>
+                </div>
+                <div class="flex gap-2" style="justify-content: center; padding: 16px;">
+                    <button class="btn btn-secondary btn-sm" id="historyPrevBtn" onclick="changePage(-1)"><i class="fas fa-chevron-left"></i> Назад</button>
+                    <span id="historyPageInfo" style="align-self: center; color: var(--gray-500);">Стр. 1</span>
+                    <button class="btn btn-secondary btn-sm" id="historyNextBtn" onclick="changePage(1)">Вперёд <i class="fas fa-chevron-right"></i></button>
                 </div>
             </div>
 
@@ -245,86 +252,85 @@
         });
 
         // HISTORY LOGIC
-        let historyData = [];
-        let filteredData = [];
+        let historyItems = [];
+        let currentPage = 1;
+        let totalItems = 0;
+        const pageSize = 20;
 
-        async function loadHistoryFilters() {
+        async function loadHistory(page = 1) {
+            currentPage = page;
+            const tbody = document.getElementById('historyBody');
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--gray-500);">Загрузка...</td></tr>';
+
             const token = localStorage.getItem('access_token');
+            const dateFrom = document.getElementById('historyDateFrom').value;
+            const dateTo = document.getElementById('historyDateTo').value;
+            const params = new URLSearchParams({ page });
+            if (dateFrom) params.set('date_from', dateFrom);
+            if (dateTo) params.set('date_to', dateTo);
+
             try {
-                const [coursesRes, groupsRes] = await Promise.all([
-                    fetch('/api/courses', { headers: { 'Authorization': `Bearer ${token}` } }),
-                    fetch('/api/groups', { headers: { 'Authorization': `Bearer ${token}` } })
-                ]);
-                
-                if (coursesRes.ok) {
-                    const data = await coursesRes.json();
-                    const select = document.getElementById('historyCourse');
-                    const courses = data.items || data || [];
-                    select.innerHTML = '<option value="">Все курсы</option>' + 
-                        courses.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                const response = await fetch(`/api/teacher/lessons/history?${params.toString()}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!response.ok) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--danger);">Не удалось загрузить историю</td></tr>';
+                    return;
                 }
-                
-                if (groupsRes.ok) {
-                    const groups = await groupsRes.json();
-                    const select = document.getElementById('historyGroup');
-                    select.innerHTML = '<option value="">Все группы</option>' + 
-                        groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
-                }
+                const data = await response.json();
+                historyItems = data.items;
+                totalItems = data.total;
+
+                document.getElementById('totalHistoryLessons').textContent = totalItems;
+                const totalStudents = historyItems.reduce((sum, it) => sum + it.total_students, 0);
+                document.getElementById('totalHistoryStudents').textContent = totalStudents;
+                const withStudents = historyItems.filter(it => it.total_students > 0);
+                const avgAttendance = withStudents.length
+                    ? Math.round(withStudents.reduce((sum, it) => sum + (it.present_count / it.total_students * 100), 0) / withStudents.length)
+                    : 0;
+                document.getElementById('avgHistoryAttendance').textContent = avgAttendance + '%';
+
+                document.getElementById('historyPageInfo').textContent = `Стр. ${currentPage} из ${Math.max(1, Math.ceil(totalItems / pageSize))}`;
+                document.getElementById('historyPrevBtn').disabled = currentPage <= 1;
+                document.getElementById('historyNextBtn').disabled = currentPage * pageSize >= totalItems;
+
+                filterHistory();
             } catch (error) {
-                console.error('Error loading filters:', error);
+                console.error('Error loading history:', error);
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--danger);">Ошибка соединения с сервером</td></tr>';
             }
         }
 
-        function loadHistory() {
-            const tbody = document.getElementById('historyBody');
-            
-            const mockHistory = [
-                { id: 1, date: '2026-06-26', course: 'Программирование', course_id: 1, group: 'ИТ-21', group_id: 1, topic: 'Циклы и итераторы в Python', present: 24, total: 25, status: 'Проведено' },
-                { id: 2, date: '2026-06-24', course: 'Программирование', course_id: 1, group: 'ИТ-21', group_id: 1, topic: 'Функции в Python', present: 23, total: 25, status: 'Проведено' },
-                { id: 3, date: '2026-06-22', course: 'Программирование', course_id: 1, group: 'ИТ-21', group_id: 1, topic: 'Списки и словари', present: 20, total: 25, status: 'Проведено' },
-                { id: 4, date: '2026-06-19', course: 'Веб-разработка', course_id: 2, group: 'ВЕБ-21', group_id: 2, topic: 'JavaScript основы', present: 18, total: 22, status: 'Проведено' },
-                { id: 5, date: '2026-06-17', course: 'Программирование', course_id: 1, group: 'ИТ-21', group_id: 1, topic: 'Условные операторы', present: 25, total: 25, status: 'Проведено' },
-                { id: 6, date: '2026-06-15', course: 'Веб-разработка', course_id: 2, group: 'ВЕБ-21', group_id: 2, topic: 'HTML и CSS', present: 21, total: 22, status: 'Проведено' }
-            ];
-            
-            historyData = mockHistory;
-            filteredData = [...historyData];
-            renderHistory(filteredData);
-            
-            document.getElementById('totalHistoryLessons').textContent = historyData.length;
-            document.getElementById('totalHistoryStudents').textContent = '72';
-            
-            const avgAttendance = historyData.reduce((sum, item) => sum + (item.present / item.total * 100), 0) / historyData.length;
-            document.getElementById('avgHistoryAttendance').textContent = Math.round(avgAttendance) + '%';
+        function changePage(delta) {
+            const next = currentPage + delta;
+            if (next < 1 || (delta > 0 && (next - 1) * pageSize >= totalItems)) return;
+            loadHistory(next);
         }
 
         function renderHistory(data) {
             const tbody = document.getElementById('historyBody');
-            document.getElementById('historyCount').textContent = `${data.length} занятий`;
-            
+            document.getElementById('historyCount').textContent = `${totalItems} занятий`;
+
             if (data.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--gray-500);">Нет занятий</td></tr>';
                 return;
             }
-            
+
             tbody.innerHTML = data.map(item => {
-                const attendancePercent = Math.round((item.present / item.total) * 100);
+                const attendancePercent = item.total_students ? Math.round((item.present_count / item.total_students) * 100) : 0;
                 const badgeClass = attendancePercent >= 80 ? 'badge-success' : attendancePercent >= 60 ? 'badge-warning' : 'badge-danger';
-                
+
                 return `
                     <tr>
                         <td><strong>${formatDate(item.date)}</strong></td>
-                        <td>${item.course}</td>
-                        <td>${item.group}</td>
-                        <td>${item.topic}</td>
-                        <td><span class="badge ${badgeClass}">${item.present}/${item.total}</span></td>
+                        <td>${item.course_name}</td>
+                        <td>${item.group_name}</td>
+                        <td>${item.topic || '-'}</td>
+                        <td><span class="badge ${badgeClass}">${item.present_count}/${item.total_students}</span></td>
                         <td><span class="badge badge-success">${item.status}</span></td>
                         <td>
                             <button class="btn btn-secondary btn-sm" onclick="viewLesson(${item.id})">
                                 <i class="fas fa-eye"></i>
-                            </button>
-                            <button class="btn btn-secondary btn-sm" onclick="editLesson(${item.id})">
-                                <i class="fas fa-edit"></i>
                             </button>
                         </td>
                     </tr>
@@ -334,58 +340,61 @@
 
         function filterHistory() {
             const search = document.getElementById('historySearch').value.toLowerCase();
-            const courseId = document.getElementById('historyCourse').value;
-            const groupId = document.getElementById('historyGroup').value;
-            
-            filteredData = historyData.filter(item => {
-                const matchSearch = !search || 
-                    item.topic.toLowerCase().includes(search) || 
-                    item.group.toLowerCase().includes(search) ||
-                    item.course.toLowerCase().includes(search);
-                
-                const matchCourse = !courseId || item.course_id == courseId;
-                const matchGroup = !groupId || item.group_id == groupId;
-                
-                return matchSearch && matchCourse && matchGroup;
-            });
-            
-            renderHistory(filteredData);
+            const filtered = historyItems.filter(item =>
+                !search ||
+                (item.topic || '').toLowerCase().includes(search) ||
+                item.group_name.toLowerCase().includes(search) ||
+                item.course_name.toLowerCase().includes(search)
+            );
+            renderHistory(filtered);
         }
 
         function resetFilters() {
             document.getElementById('historySearch').value = '';
-            document.getElementById('historyCourse').value = '';
-            document.getElementById('historyGroup').value = '';
-            filteredData = [...historyData];
-            renderHistory(filteredData);
+            document.getElementById('historyDateFrom').value = '';
+            document.getElementById('historyDateTo').value = '';
+            loadHistory(1);
         }
 
-        function viewLesson(id) {
-            const item = historyData.find(h => h.id === id);
-            if (!item) return;
-            
-            document.getElementById('viewDate').textContent = formatDate(item.date);
-            document.getElementById('viewCourse').textContent = item.course;
-            document.getElementById('viewGroup').textContent = item.group;
-            document.getElementById('viewTopic').textContent = item.topic;
-            document.getElementById('viewAttendance').textContent = `${item.present} из ${item.total} (${Math.round(item.present / item.total * 100)}%)`;
-            
-            const studentsDiv = document.getElementById('viewStudents');
-            const names = ['Александров А.А.', 'Борисов Б.Б.', 'Васильев В.В.', 'Григорьев Г.Г.', 'Дмитриев Д.Д.'];
-            studentsDiv.innerHTML = names.map(name => `
-                <span style="padding: 4px 12px; background: var(--gray-100); border-radius: 16px; font-size: 13px;">${name}</span>
-            `).join('');
-            
-            openModal('viewLessonModal');
-        }
+        async function viewLesson(id) {
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch(`/api/lessons/${id}/attendance`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!response.ok) {
+                    showNotification('❌ Не удалось загрузить детали занятия');
+                    return;
+                }
+                const data = await response.json();
+                const item = historyItems.find(h => h.id === id);
 
-        function editLesson(id) {
-            showNotification('Редактирование будет доступно в следующей версии', 'info');
+                document.getElementById('viewDate').textContent = item ? formatDate(item.date) : '-';
+                document.getElementById('viewCourse').textContent = item ? item.course_name : '-';
+                document.getElementById('viewGroup').textContent = item ? item.group_name : '-';
+                document.getElementById('viewTopic').textContent = data.topic || '-';
+
+                const present = data.students.filter(s => s.present === true).length;
+                const total = data.students.length;
+                document.getElementById('viewAttendance').textContent = total
+                    ? `${present} из ${total} (${Math.round(present / total * 100)}%)`
+                    : 'Нет студентов';
+
+                const studentsDiv = document.getElementById('viewStudents');
+                studentsDiv.innerHTML = data.students.map(s => {
+                    const bg = s.present === true ? '#DCFCE7' : s.present === false ? '#FEE2E2' : 'var(--gray-100)';
+                    return `<span style="padding: 4px 12px; background: ${bg}; border-radius: 16px; font-size: 13px;">${s.full_name}</span>`;
+                }).join('');
+
+                openModal('viewLessonModal');
+            } catch (error) {
+                console.error('Error viewing lesson:', error);
+                showNotification('❌ Ошибка соединения с сервером');
+            }
         }
 
         document.addEventListener('DOMContentLoaded', () => {
-            loadHistoryFilters();
-            loadHistory();
+            loadHistory(1);
         });
     </script>
 </body>

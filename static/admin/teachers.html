@@ -212,6 +212,7 @@
                             </div>
                             <div class="flex gap-2" style="margin-top: 12px;">
                                 <button class="btn btn-secondary btn-sm" onclick="editTeacher(${teacher.id})"><i class="fas fa-edit"></i></button>
+                                <button class="btn btn-secondary btn-sm" onclick="resetTeacherPassword(${teacher.user?.id})" title="Сбросить пароль"><i class="fas fa-key"></i></button>
                                 <button class="btn btn-danger btn-sm" onclick="deleteTeacher(${teacher.id})"><i class="fas fa-trash"></i></button>
                             </div>
                         </div>
@@ -316,6 +317,40 @@
                 } else {
                     const error = await response.json();
                     alert(error.detail || 'Ошибка удаления');
+                }
+            } catch (error) {
+                alert('Ошибка соединения с сервером');
+            }
+        }
+
+        async function resetTeacherPassword(userId) {
+            if (!userId) {
+                alert('У этого преподавателя нет учётной записи');
+                return;
+            }
+            const newPassword = prompt('Новый пароль для входа этого преподавателя (минимум 6 символов):');
+            if (newPassword === null) return;
+            if (newPassword.length < 6) {
+                alert('Пароль должен быть минимум 6 символов');
+                return;
+            }
+
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch(`/api/users/${userId}/password`, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ new_password: newPassword })
+                });
+
+                if (response.ok) {
+                    showNotification('✅ Пароль обновлён. Теперь можно войти под этим преподавателем на /login с новым паролем.');
+                } else {
+                    const error = await response.json();
+                    alert(error.detail || 'Ошибка сброса пароля');
                 }
             } catch (error) {
                 alert('Ошибка соединения с сервером');
