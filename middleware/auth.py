@@ -14,7 +14,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import User, ROLE_ADMIN, ROLE_TEACHER
+from models import User, ROLE_ADMIN, TEACHER_LEVEL_ROLES 
 from utils.security import decode_access_token
 
 # Схема OAuth2: FastAPI будет искать токен в заголовке Authorization
@@ -88,7 +88,7 @@ def require_teacher(current_user: User = Depends(get_current_user)) -> User:
     Возвращает пользователя, если его роль — "teacher".
     Иначе возбуждает 403 (доступ запрещён).
     """
-    if current_user.role != ROLE_TEACHER:
+    if current_user.role not in TEACHER_LEVEL_ROLES:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Доступ только для преподавателя",

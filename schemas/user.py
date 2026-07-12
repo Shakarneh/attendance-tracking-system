@@ -15,7 +15,7 @@ class UserCreate(BaseModel):
 
     username: str = Field(..., min_length=1, description="Логин для входа")
     password: str = Field(..., min_length=1, description="Пароль в открытом виде")
-    role: str = Field("teacher", description="Роль: 'admin' или 'teacher'")
+    role: str = Field("teacher", description="Роль: 'admin', 'teacher' или 'curator'")
 
 
 class UserOut(BaseModel):
