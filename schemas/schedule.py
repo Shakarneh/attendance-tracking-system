@@ -70,3 +70,10 @@ class ScheduleOut(BaseModel):
     start_time: time_type
     end_time: time_type
     classroom: str | None = None
+
+    # Человекочитаемые имена (только для чтения) — берутся из связей модели
+    # Schedule (course.name / group.name / teacher.full_name). ID-поля выше
+    # оставлены без изменений, чтобы не ломать существующий фронтенд.
+    course_name: str | None = None
+    group_name: str | None = None
+    teacher_name: str | None = None

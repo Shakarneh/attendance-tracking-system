@@ -49,29 +49,23 @@ def _get_schedule_or_404(schedule_id: int, db: Session) -> Schedule:
 
 def _validate_refs(course_id: int, group_id: int, teacher_id: int, db: Session) -> None:
     """
-    Проверяет существование курса, группы и преподавателя, а также то,
-    что группа принадлежит указанному курсу.
+    Проверяет существование курса, группы и преподавателя.
+
+    Одна группа может заниматься на нескольких курсах — связь курс↔группа
+    задаётся самой записью расписания, поэтому принадлежность группы
+    конкретному курсу здесь не проверяется.
 
     Ошибки:
-        404 — курс, группа или преподаватель не найдены;
-        422 — группа не принадлежит указанному курсу.
+        404 — курс, группа или преподаватель не найдены.
     """
     if db.query(Course).filter(Course.id == course_id).first() is None:
         raise HTTPException(status_code=404, detail="Курс не найден")
 
-    group = db.query(Group).filter(Group.id == group_id).first()
-    if group is None:
+    if db.query(Group).filter(Group.id == group_id).first() is None:
         raise HTTPException(status_code=404, detail="Группа не найдена")
 
     if db.query(Teacher).filter(Teacher.id == teacher_id).first() is None:
         raise HTTPException(status_code=404, detail="Преподаватель не найден")
-
-    # Группа должна относиться к тому же курсу, что и запись расписания.
-    if group.course_id != course_id:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Группа не принадлежит указанному курсу",
-        )
 
 
 def _check_conflicts(
@@ -141,7 +135,7 @@ def create_schedule(data: ScheduleCreate, db: Session = Depends(get_db)):
     Ошибки:
         404 — курс / группа / преподаватель не найдены;
         409 — конфликт: преподаватель или группа уже заняты в это время;
-        422 — группа не из этого курса или время окончания не позже начала.
+        422 — время окончания не позже начала.
     """
     _validate_refs(data.course_id, data.group_id, data.teacher_id, db)
     _check_conflicts(data.teacher_id, data.group_id, data.date, data.start_time, data.end_time, db)
@@ -238,7 +232,7 @@ def update_schedule(
     Ошибки:
         404 — запись / курс / группа / преподаватель не найдены;
         409 — конфликт по времени с другой записью;
-        422 — группа не из курса или время окончания не позже начала.
+        422 — время окончания не позже начала.
     """
     item = _get_schedule_or_404(schedule_id, db)
 
