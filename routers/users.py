@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import User, ROLE_ADMIN, ROLE_TEACHER
+from models import User, ROLE_ADMIN, ROLE_TEACHER , ROLE_CURATOR
 from schemas import UserCreate, UserOut
 from middleware.auth import require_admin
 from utils.security import hash_password
@@ -22,10 +22,10 @@ router = APIRouter(
 )
 
 @router.post(
-    "",
-    response_model=UserOut,
-    status_code=status.HTTP_201_CREATED,
-    summary="Создать пользователя",
+    "",                                        # путь: "" + префикс "/api/users"
+    response_model=UserOut,                    # ответ фильтруется через UserOut
+    status_code=status.HTTP_201_CREATED,       # код успеха: 201
+    summary="Создать пользователя",            # подпись в /docs
 )
 def create_user(data: UserCreate, db: Session = Depends(get_db)):
     """
@@ -41,10 +41,10 @@ def create_user(data: UserCreate, db: Session = Depends(get_db)):
         422 — недопустимая роль.
     """
     # Роль должна быть одной из допустимых.
-    if data.role not in (ROLE_ADMIN, ROLE_TEACHER):
+    if data.role not in (ROLE_ADMIN, ROLE_TEACHER , ROLE_CURATOR):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Роль должна быть 'admin' или 'teacher'",
+            detail="Роль должна быть 'admin' или 'teacher' или 'curator'",
         )
 
     # Логин должен быть свободен.

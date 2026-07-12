@@ -15,6 +15,10 @@ from database import Base
 # В системе только две роли (по требованию заказчика).
 ROLE_ADMIN = "admin"
 ROLE_TEACHER = "teacher"
+ROLE_CURATOR = "curator"
+
+# Роли с правами преподавателя (преподаватель и куратор — одинаковые права).
+TEACHER_LEVEL_ROLES = (ROLE_TEACHER, ROLE_CURATOR)
 
 
 class User(Base):

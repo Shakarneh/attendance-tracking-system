@@ -6,7 +6,7 @@
 Импортируйте модели из этого пакета: from models import User, Course, ...
 """
 
-from models.user import User, ROLE_ADMIN, ROLE_TEACHER
+from models.user import User, ROLE_ADMIN, ROLE_TEACHER, ROLE_CURATOR, TEACHER_LEVEL_ROLES
 from models.teacher import Teacher
 from models.course import Course
 from models.group import Group
@@ -23,6 +23,8 @@ __all__ = [
     "User",
     "ROLE_ADMIN",
     "ROLE_TEACHER",
+    "ROLE_CURATOR",
+    "TEACHER_LEVEL_ROLES",
     "Teacher",
     "Course",
     "Group",
