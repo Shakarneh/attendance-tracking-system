@@ -56,6 +56,23 @@ class Schedule(Base):
         cascade="all, delete-orphan",
     )
 
+    # Человекочитаемые имена вместо голых ID — читаются из связанных сущностей.
+    # Pydantic-схема ScheduleOut (from_attributes=True) подхватывает их как поля.
+    @property
+    def course_name(self) -> str | None:
+        """Название курса или None, если связь не загружена."""
+        return self.course.name if self.course else None
+
+    @property
+    def group_name(self) -> str | None:
+        """Название группы или None, если связь не загружена."""
+        return self.group.name if self.group else None
+
+    @property
+    def teacher_name(self) -> str | None:
+        """ФИО преподавателя или None, если связь не загружена."""
+        return self.teacher.full_name if self.teacher else None
+
     def __repr__(self):
         return (
             f"<Schedule id={self.id} date={self.date} "
