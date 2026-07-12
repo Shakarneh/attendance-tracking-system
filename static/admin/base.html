@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AttendancePro - Администратор{% endblock %}</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <i class="fas fa-graduation-cap"></i>
+                <span>AttendancePro</span>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/admin/dashboard" class="{% block dashboard_active %}{% endblock %}"><i class="fas fa-chart-pie"></i> Дашборд</a></li>
+                <li><a href="/admin/courses" class="{% block courses_active %}{% endblock %}"><i class="fas fa-book"></i> Курсы</a></li>
+                <li><a href="/admin/groups" class="{% block groups_active %}{% endblock %}"><i class="fas fa-users"></i> Группы</a></li>
+                <li><a href="/admin/students" class="{% block students_active %}{% endblock %}"><i class="fas fa-user-graduate"></i> Студенты</a></li>
+                <li><a href="/admin/teachers" class="{% block teachers_active %}{% endblock %}"><i class="fas fa-chalkboard-teacher"></i> Преподаватели</a></li>
+                <li><a href="/admin/schedule" class="{% block schedule_active %}{% endblock %}"><i class="fas fa-calendar-alt"></i> Расписание</a></li>
+                <li class="menu-divider"></li>
+                <li><a href="/admin/reports" class="{% block reports_active %}{% endblock %}"><i class="fas fa-file-alt"></i> Отчеты</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">A</div>
+                    <div class="user-details">
+                        <div class="name" id="userName">Администратор</div>
+                        <div class="role">Администратор</div>
+                    </div>
+                    <button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Bar -->
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1>{% block page_title %}Панель управления{% endblock %}</h1>
+                    <p>{% block page_subtitle %}Общая статистика по всем курсам и группам{% endblock %}</p>
+                </div>
+                <div class="top-bar-actions">
+                    <button class="menu-toggle" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Content -->
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        // Загрузка информации о пользователе
+        (async function loadUserInfo() {
+            const token = localStorage.getItem('access_token');
+            if (token) {
+                try {
+                    const response = await API.get('/api/me');
+                    if (response.ok) {
+                        const user = await response.json();
+                        document.getElementById('userName').textContent = user.username;
+                        document.getElementById('userAvatar').textContent = user.username[0].toUpperCase();
+                    }
+                } catch (error) {
+                    console.error('Error loading user info:', error);
+                }
+            }
+        })();
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        // Закрытие сайдбара на мобильных
+        document.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const toggle = document.querySelector('.menu-toggle');
+            if (window.innerWidth <= 768 && !sidebar.contains(e.target) && !toggle?.contains(e.target)) {
+                sidebar.classList.remove('open');
+            }
+        });
+
+        // Проверка авторизации
+        checkAuth();
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

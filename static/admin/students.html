@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendancePro - Управление студентами</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <i class="fas fa-graduation-cap"></i>
+                <span>AttendancePro</span>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/admin/dashboard"><i class="fas fa-chart-pie"></i> Дашборд</a></li>
+                <li><a href="/admin/courses"><i class="fas fa-book"></i> Курсы</a></li>
+                <li><a href="/admin/groups"><i class="fas fa-users"></i> Группы</a></li>
+                <li><a href="/admin/students" class="active"><i class="fas fa-user-graduate"></i> Студенты</a></li>
+                <li><a href="/admin/teachers"><i class="fas fa-chalkboard-teacher"></i> Преподаватели</a></li>
+                <li><a href="/admin/schedule"><i class="fas fa-calendar-alt"></i> Расписание</a></li>
+                <li class="menu-divider"></li>
+                <li><a href="/admin/reports"><i class="fas fa-file-alt"></i> Отчеты</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">A</div>
+                    <div class="user-details">
+                        <div class="name" id="userName">Администратор</div>
+                        <div class="role">Администратор</div>
+                    </div>
+                    <button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+        </nav>
+
+        <main class="main-content">
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1>Управление студентами</h1>
+                    <p>Добавление и управление студентами</p>
+                </div>
+                <div class="top-bar-actions">
+                    <button class="menu-toggle" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="flex gap-2 flex-wrap">
+                    <button class="btn btn-primary" onclick="openModal('addStudentModal')">
+                        <i class="fas fa-user-plus"></i> Добавить студента
+                    </button>
+                    <button class="btn btn-secondary" onclick="openModal('importStudentsModal')">
+                        <i class="fas fa-file-import"></i> Импорт из CSV
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="flex gap-2 flex-wrap">
+                    <div class="search-box">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="searchStudents" placeholder="Поиск студентов..." oninput="loadStudents()">
+                    </div>
+                    <select class="form-control" id="filterGroup" style="width: auto;" onchange="loadStudents()">
+                        <option value="">Все группы</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fas fa-users"></i> Список студентов</h3>
+                    <span class="badge badge-info" id="studentCount">Загрузка...</span>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>ФИО</th>
+                                <th>Группа</th>
+                                <th>Курс</th>
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentsBody">
+                            <tr>
+                                <td colspan="5" style="text-align: center; color: var(--gray-500);">Загрузка...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="modal-overlay" id="addStudentModal">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h3><i class="fas fa-user-plus"></i> Добавить студента</h3>
+                        <button class="modal-close" onclick="closeModal('addStudentModal')">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="addStudentForm">
+                            <div id="studentError" class="alert alert-danger" style="display: none;"></div>
+                            <div class="form-group">
+                                <label>ФИО *</label>
+                                <input type="text" class="form-control" id="studentName" placeholder="Иванов Иван Иванович" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Группа *</label>
+                                <select class="form-control" id="studentGroupId" required>
+                                    <option value="">Выберите группу</option>
+                                </select>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="closeModal('addStudentModal')">Отмена</button>
+                        <button class="btn btn-primary" onclick="createStudent()">Добавить студента</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-overlay" id="importStudentsModal">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h3><i class="fas fa-file-import"></i> Импорт студентов из CSV</h3>
+                        <button class="modal-close" onclick="closeModal('importStudentsModal')">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="importForm" enctype="multipart/form-data">
+                            <div id="importError" class="alert alert-danger" style="display: none;"></div>
+                            <div class="form-group">
+                                <label>Группа *</label>
+                                <select class="form-control" id="importGroupId" required>
+                                    <option value="">Выберите группу</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>CSV-файл *</label>
+                                <input type="file" class="form-control" id="csvFile" accept=".csv" required>
+                                <small style="color: var(--gray-400);">Файл должен содержать один столбец с ФИО</small>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="closeModal('importStudentsModal')">Отмена</button>
+                        <button class="btn btn-primary" onclick="importStudents()">Импортировать</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        const API = {
+            get: async (url) => {
+                const token = localStorage.getItem('access_token');
+                return fetch(url, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+            }
+        };
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function openModal(id) {
+            document.getElementById(id).style.display = 'flex';
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        function showNotification(msg) {
+            alert(msg);
+        }
+
+        function checkAuth() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.href = '/login';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        }
+
+        checkAuth();
+
+        (async function loadUserInfo() {
+            const token = localStorage.getItem('access_token');
+            if (token) {
+                try {
+                    const response = await API.get('/api/me');
+                    if (response.ok) {
+                        const user = await response.json();
+                        document.getElementById('userName').textContent = user.username;
+                        document.getElementById('userAvatar').textContent = user.username[0].toUpperCase();
+                    }
+                } catch (error) {
+                    console.error('Error loading user info:', error);
+                }
+            }
+        })();
+
+        document.querySelectorAll('.modal-overlay').forEach(el => {
+            el.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.style.display = 'none';
+                }
+            });
+        });
+
+        document.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const toggle = document.querySelector('.menu-toggle');
+            if (window.innerWidth <= 768 && !sidebar.contains(e.target) && !toggle?.contains(e.target)) {
+                sidebar.classList.remove('open');
+            }
+        });
+
+        async function loadGroupsForSelects() {
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch('/api/groups', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    const groups = await response.json();
+                    const selects = ['studentGroupId', 'importGroupId', 'filterGroup'];
+                    selects.forEach(id => {
+                        const select = document.getElementById(id);
+                        if (id === 'filterGroup') {
+                            select.innerHTML = '<option value="">Все группы</option>' + 
+                                groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+                        } else {
+                            select.innerHTML = '<option value="">Выберите группу</option>' + 
+                                groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+                        }
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading groups:', error);
+            }
+        }
+
+        async function loadStudents() {
+            const token = localStorage.getItem('access_token');
+            const search = document.getElementById('searchStudents').value;
+            const groupId = document.getElementById('filterGroup').value;
+            
+            let url = '/api/students';
+            const params = new URLSearchParams();
+            if (groupId) params.append('group_id', groupId);
+            if (search) params.append('search', search);
+            if (params.toString()) url += '?' + params.toString();
+            
+            try {
+                const response = await fetch(url, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    const students = await response.json();
+                    const tbody = document.getElementById('studentsBody');
+                    document.getElementById('studentCount').textContent = `${students.length || 0} студентов`;
+                    if (!students || students.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--gray-500);">Нет студентов</td></tr>';
+                        return;
+                    }
+                    const groupsRes = await fetch('/api/groups', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    const groups = groupsRes.ok ? await groupsRes.json() : [];
+                    const groupMap = {};
+                    groups.forEach(g => groupMap[g.id] = g.name);
+                    tbody.innerHTML = students.map(student => `
+                        <tr>
+                            <td>${student.id}</td>
+                            <td><strong>${student.full_name}</strong></td>
+                            <td>${groupMap[student.group_id] || `#${student.group_id}`}</td>
+                            <td>-</td>
+                            <td>
+                                <button class="btn btn-secondary btn-sm" onclick="editStudent(${student.id})"><i class="fas fa-edit"></i></button>
+                                <button class="btn btn-danger btn-sm" onclick="deleteStudent(${student.id})"><i class="fas fa-trash"></i></button>
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+            } catch (error) {
+                console.error('Error loading students:', error);
+            }
+        }
+
+        async function createStudent() {
+            const token = localStorage.getItem('access_token');
+            const errorDiv = document.getElementById('studentError');
+            errorDiv.style.display = 'none';
+            const fullName = document.getElementById('studentName').value.trim();
+            const groupId = document.getElementById('studentGroupId').value;
+            if (!fullName) {
+                errorDiv.textContent = 'Введите ФИО студента';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            if (!groupId) {
+                errorDiv.textContent = 'Выберите группу';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            try {
+                const response = await fetch('/api/students', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ full_name: fullName, group_id: parseInt(groupId) })
+                });
+                if (response.ok) {
+                    closeModal('addStudentModal');
+                    loadStudents();
+                    document.getElementById('addStudentForm').reset();
+                    showNotification('Студент добавлен!');
+                } else {
+                    const error = await response.json();
+                    errorDiv.textContent = error.detail || 'Ошибка добавления';
+                    errorDiv.style.display = 'block';
+                }
+            } catch (error) {
+                errorDiv.textContent = 'Ошибка соединения с сервером';
+                errorDiv.style.display = 'block';
+            }
+        }
+
+        async function importStudents() {
+            const token = localStorage.getItem('access_token');
+            const errorDiv = document.getElementById('importError');
+            errorDiv.style.display = 'none';
+            const groupId = document.getElementById('importGroupId').value;
+            const file = document.getElementById('csvFile').files[0];
+            if (!groupId) {
+                errorDiv.textContent = 'Выберите группу';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            if (!file) {
+                errorDiv.textContent = 'Выберите CSV-файл';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            const formData = new FormData();
+            formData.append('group_id', groupId);
+            formData.append('file', file);
+            try {
+                const response = await fetch('/api/students/import', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    closeModal('importStudentsModal');
+                    loadStudents();
+                    showNotification(`Импортировано ${data.imported || 0} студентов!`);
+                } else {
+                    const error = await response.json();
+                    errorDiv.textContent = error.detail || 'Ошибка импорта';
+                    errorDiv.style.display = 'block';
+                }
+            } catch (error) {
+                errorDiv.textContent = 'Ошибка соединения с сервером';
+                errorDiv.style.display = 'block';
+            }
+        }
+
+        async function deleteStudent(id) {
+            if (!confirm('Удалить студента?')) return;
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch(`/api/students/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    loadStudents();
+                    showNotification('Студент удален');
+                } else {
+                    const error = await response.json();
+                    alert(error.detail || 'Ошибка удаления');
+                }
+            } catch (error) {
+                alert('Ошибка соединения с сервером');
+            }
+        }
+
+        function editStudent(id) {
+            showNotification('Редактирование будет доступно в следующей версии');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadGroupsForSelects();
+            loadStudents();
+        });
+    </script>
+</body>
+</html>
