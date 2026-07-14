@@ -277,29 +277,6 @@
                 document.getElementById('completedLessons').textContent = '12';
                 
                 const historyBody = document.getElementById('recentLessonsBody');
-                historyBody.innerHTML = `
-                    <tr>
-                        <td>${formatDate(new Date(Date.now() - 86400000 * 2))}</td>
-                        <td>Программирование</td>
-                        <td>ИТ-21</td>
-                        <td>Функции в Python</td>
-                        <td><span class="badge badge-success">24/25</span></td>
-                    </tr>
-                    <tr>
-                        <td>${formatDate(new Date(Date.now() - 86400000 * 4))}</td>
-                        <td>Программирование</td>
-                        <td>ИТ-21</td>
-                        <td>Списки и словари</td>
-                        <td><span class="badge badge-success">23/25</span></td>
-                    </tr>
-                    <tr>
-                        <td>${formatDate(new Date(Date.now() - 86400000 * 7))}</td>
-                        <td>Веб-разработка</td>
-                        <td>ВЕБ-21</td>
-                        <td>JavaScript основы</td>
-                        <td><span class="badge badge-warning">18/22</span></td>
-                    </tr>
-                `;
                 
             } catch (error) {
                 console.error('Error loading teacher stats:', error);

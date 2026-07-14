@@ -13,7 +13,8 @@ from config import BASE_DIR
 import models  # noqa: F401
 
 from utils.bootstrap import create_default_admin
-from routers import auth, users, teachers, courses, groups, students, schedule
+from utils.migrations import run_migrations
+from routers import auth, users, teachers, courses, groups, students, schedule, reports, attendance
 
 # Папка с фронтендом (HTML/CSS/JS).
 STATIC_DIR = os.path.join(BASE_DIR, "static")
@@ -42,6 +43,7 @@ app.add_middleware(
 # Создаём все таблицы в базе данных при запуске
 # Если таблицы уже существуют — ничего не произойдёт
 Base.metadata.create_all(bind=engine)
+run_migrations(engine)
 
 
 @app.on_event("startup")
@@ -61,6 +63,8 @@ app.include_router(courses.router)
 app.include_router(groups.router)
 app.include_router(students.router)
 app.include_router(schedule.router)
+app.include_router(reports.router)
+app.include_router(attendance.router)
 
 # Отдаём статические файлы фронтенда (css, js, картинки) по адресу /static.
 # Например, файл static/css/style.css будет доступен как /static/css/style.css.
@@ -99,6 +103,26 @@ def _serve_frontend_page(subdir: str, page: str) -> FileResponse:
     if os.path.isfile(path):
         return FileResponse(path)
     raise HTTPException(status_code=404, detail="Страница не найдена")
+
+
+@app.get("/login")
+def login_page():
+    """
+    Страница входа.
+
+    Фронтенд (logout() и checkAuth() на всех страницах админки/преподавателя)
+    перенаправляет неавторизованных пользователей на "/login". Раньше такого
+    маршрута не было — существовал только "/", отдававший login.html, поэтому
+    после выхода из системы пользователь попадал на страницу 404 (страничку
+    с ошибкой), а по кнопке "Назад" браузер показывал предыдущую страницу
+    из кэша (bfcache) без валидного токена, из-за чего переходы по ссылкам
+    внутри неё снова вели на несуществующий "/login" и, соответственно,
+    на страницу ошибки.
+    """
+    path = os.path.join(STATIC_DIR, "login.html")
+    if os.path.isfile(path):
+        return FileResponse(path)
+    raise HTTPException(status_code=404, detail="Страница входа не найдена")
 
 
 @app.get("/admin/{page}")

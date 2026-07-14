@@ -61,6 +61,10 @@ class CourseOut(BaseModel):
     start_date: date
     end_date: date
     lesson_count: int
+    group_ids: list[int] = Field(default_factory=list)
+    group_names: list[str] = Field(default_factory=list)
+    teacher_ids: list[int] = Field(default_factory=list)
+    teacher_names: list[str] = Field(default_factory=list)
 
 
 class CoursePage(BaseModel):

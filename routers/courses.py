@@ -1,21 +1,30 @@
 """
-Роутер управления курсами (CRUD).
+Роутер управления курсами (CRUD + управление связями с группами/преподавателями).
 
 Эндпоинты (доступны только администратору):
-  - POST   /api/courses       — создать курс;
-  - GET    /api/courses       — список курсов с пагинацией (20 на страницу);
-  - GET    /api/courses/{id}  — один курс по ID;
-  - PUT    /api/courses/{id}  — редактировать курс;
-  - DELETE /api/courses/{id}  — удалить курс (каскадно: группы, расписание, занятия).
+  - POST   /api/courses                    — создать курс;
+  - GET    /api/courses                    — список курсов с пагинацией (20 на страницу);
+  - GET    /api/courses/{id}                — один курс по ID;
+  - PUT    /api/courses/{id}                — редактировать курс;
+  - DELETE /api/courses/{id}                — удалить курс (группы и преподаватели НЕ удаляются);
+  - POST   /api/courses/{id}/groups/{gid}   — привязать группу к курсу;
+  - DELETE /api/courses/{id}/groups/{gid}   — отвязать группу от курса;
+  - POST   /api/courses/{id}/teachers/{tid} — закрепить преподавателя за курсом;
+  - DELETE /api/courses/{id}/teachers/{tid} — снять преподавателя с курса.
 
 Проверка: дата окончания курса не может быть раньше даты начала.
+
+Группа может учиться на нескольких курсах, курс может вести несколько
+преподавателей — связи многие-ко-многим (см. models/associations.py).
+Управлять ими можно и через эти эндпоинты, и через GroupCreate/Update и
+TeacherCreate/Update (поле course_ids) — что удобнее в конкретном месте UI.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Course
+from models import Course, Group, Teacher
 from schemas import CourseCreate, CourseUpdate, CourseOut, CoursePage
 from middleware.auth import require_admin
 
@@ -41,6 +50,22 @@ def _get_course_or_404(course_id: int, db: Session) -> Course:
     return course
 
 
+def _to_out(course: Course) -> CourseOut:
+    """Собирает CourseOut вручную (списки групп/преподавателей — вычисляемые поля)."""
+    return CourseOut(
+        id=course.id,
+        name=course.name,
+        description=course.description,
+        start_date=course.start_date,
+        end_date=course.end_date,
+        lesson_count=course.lesson_count,
+        group_ids=[g.id for g in course.groups],
+        group_names=[g.name for g in course.groups],
+        teacher_ids=[t.id for t in course.teachers],
+        teacher_names=[t.full_name for t in course.teachers],
+    )
+
+
 @router.post(
     "",
     response_model=CourseOut,
@@ -49,7 +74,7 @@ def _get_course_or_404(course_id: int, db: Session) -> Course:
 )
 def create_course(data: CourseCreate, db: Session = Depends(get_db)):
     """
-    Создаёт новый курс.
+    Создаёт новый курс (без групп/преподавателей — их привязывают отдельно).
 
     Тело запроса:
         {"name": "Python с нуля", "description": "...",
@@ -70,7 +95,7 @@ def create_course(data: CourseCreate, db: Session = Depends(get_db)):
     db.add(course)
     db.commit()
     db.refresh(course)
-    return course
+    return _to_out(course)
 
 
 @router.get(
@@ -99,7 +124,7 @@ def list_courses(
         .limit(PAGE_SIZE)
         .all()
     )
-    return CoursePage(items=items, total=total, page=page, page_size=PAGE_SIZE)
+    return CoursePage(items=[_to_out(c) for c in items], total=total, page=page, page_size=PAGE_SIZE)
 
 
 @router.get(
@@ -114,7 +139,7 @@ def get_course(course_id: int, db: Session = Depends(get_db)):
     Ответ (200): данные курса.
     Ошибки: 404 — курс не найден.
     """
-    return _get_course_or_404(course_id, db)
+    return _to_out(_get_course_or_404(course_id, db))
 
 
 @router.put(
@@ -159,7 +184,7 @@ def update_course(
 
     db.commit()
     db.refresh(course)
-    return course
+    return _to_out(course)
 
 
 @router.delete(
@@ -169,10 +194,12 @@ def update_course(
 )
 def delete_course(course_id: int, db: Session = Depends(get_db)):
     """
-    Удаляет курс вместе со всеми связанными данными.
+    Удаляет курс.
 
-    Каскадно удаляются: группы курса, студенты этих групп, записи
-    расписания и связанные занятия (настроено в моделях).
+    Группы и преподаватели, привязанные к курсу, НЕ удаляются (они
+    независимые сущности и могут быть привязаны к другим курсам) —
+    удаляются только сами связи. Каскадно удаляются расписание курса и
+    связанные занятия (посещаемость этих занятий удаляется вместе с ними).
 
     Ответ (204): курс удалён (тело ответа пустое).
     Ошибки: 404 — курс не найден.
@@ -181,3 +208,79 @@ def delete_course(course_id: int, db: Session = Depends(get_db)):
     db.delete(course)
     db.commit()
     # При статусе 204 тело ответа не возвращается.
+
+
+# ---------------------------------------------------------------------------
+# Управление связями курс↔группа и курс↔преподаватель
+# ---------------------------------------------------------------------------
+
+@router.post(
+    "/{course_id}/groups/{group_id}",
+    response_model=CourseOut,
+    summary="Привязать группу к курсу",
+)
+def attach_group(course_id: int, group_id: int, db: Session = Depends(get_db)):
+    """Привязывает группу к курсу. Ошибки: 404 — курс/группа не найдены."""
+    course = _get_course_or_404(course_id, db)
+    group = db.query(Group).filter(Group.id == group_id).first()
+    if group is None:
+        raise HTTPException(status_code=404, detail="Группа не найдена")
+    if group not in course.groups:
+        course.groups.append(group)
+        db.commit()
+        db.refresh(course)
+    return _to_out(course)
+
+
+@router.delete(
+    "/{course_id}/groups/{group_id}",
+    response_model=CourseOut,
+    summary="Отвязать группу от курса",
+)
+def detach_group(course_id: int, group_id: int, db: Session = Depends(get_db)):
+    """Отвязывает группу от курса (саму группу не удаляет). Ошибки: 404."""
+    course = _get_course_or_404(course_id, db)
+    group = db.query(Group).filter(Group.id == group_id).first()
+    if group is None:
+        raise HTTPException(status_code=404, detail="Группа не найдена")
+    if group in course.groups:
+        course.groups.remove(group)
+        db.commit()
+        db.refresh(course)
+    return _to_out(course)
+
+
+@router.post(
+    "/{course_id}/teachers/{teacher_id}",
+    response_model=CourseOut,
+    summary="Закрепить преподавателя за курсом",
+)
+def attach_teacher(course_id: int, teacher_id: int, db: Session = Depends(get_db)):
+    """Закрепляет преподавателя за курсом. Ошибки: 404 — курс/преподаватель не найдены."""
+    course = _get_course_or_404(course_id, db)
+    teacher = db.query(Teacher).filter(Teacher.id == teacher_id).first()
+    if teacher is None:
+        raise HTTPException(status_code=404, detail="Преподаватель не найден")
+    if teacher not in course.teachers:
+        course.teachers.append(teacher)
+        db.commit()
+        db.refresh(course)
+    return _to_out(course)
+
+
+@router.delete(
+    "/{course_id}/teachers/{teacher_id}",
+    response_model=CourseOut,
+    summary="Снять преподавателя с курса",
+)
+def detach_teacher(course_id: int, teacher_id: int, db: Session = Depends(get_db)):
+    """Снимает преподавателя с курса (самого преподавателя не удаляет). Ошибки: 404."""
+    course = _get_course_or_404(course_id, db)
+    teacher = db.query(Teacher).filter(Teacher.id == teacher_id).first()
+    if teacher is None:
+        raise HTTPException(status_code=404, detail="Преподаватель не найден")
+    if teacher in course.teachers:
+        course.teachers.remove(teacher)
+        db.commit()
+        db.refresh(course)
+    return _to_out(course)

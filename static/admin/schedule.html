@@ -98,20 +98,20 @@
                             <div class="form-grid">
                                 <div class="form-group">
                                     <label>Курс *</label>
-                                    <select class="form-control" id="scheduleCourseId" required>
+                                    <select class="form-control" id="scheduleCourseId" required onchange="onScheduleCourseChange()">
                                         <option value="">Выберите курс</option>
                                     </select>
                                 </div>
                                 <div class="form-group">
                                     <label>Группа *</label>
                                     <select class="form-control" id="scheduleGroupId" required>
-                                        <option value="">Выберите группу</option>
+                                        <option value="">Сначала выберите курс</option>
                                     </select>
                                 </div>
                                 <div class="form-group">
                                     <label>Преподаватель *</label>
                                     <select class="form-control" id="scheduleTeacherId" required>
-                                        <option value="">Выберите преподавателя</option>
+                                        <option value="">Сначала выберите курс</option>
                                     </select>
                                 </div>
                                 <div class="form-group">
@@ -229,6 +229,15 @@
             }
         });
 
+        // Полные списки курсов/групп/преподавателей — нужны, чтобы:
+        // 1) фильтровать группу/преподавателя по выбранному курсу (теперь это
+        //    многие-ко-многим, и расписание можно создать только для группы/
+        //    преподавателя, реально привязанных к курсу);
+        // 2) показывать в таблице расписания настоящие названия, а не "Курс #3".
+        let allCourses = [];
+        let allGroups = [];
+        let allTeachers = [];
+
         async function loadScheduleFormData() {
             const token = localStorage.getItem('access_token');
             try {
@@ -239,26 +248,44 @@
                 ]);
                 if (coursesRes.ok) {
                     const data = await coursesRes.json();
-                    const courses = data.items || data || [];
+                    allCourses = data.items || data || [];
                     const select = document.getElementById('scheduleCourseId');
                     select.innerHTML = '<option value="">Выберите курс</option>' + 
-                        courses.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                        allCourses.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
                 }
                 if (groupsRes.ok) {
-                    const groups = await groupsRes.json();
-                    const select = document.getElementById('scheduleGroupId');
-                    select.innerHTML = '<option value="">Выберите группу</option>' + 
-                        groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+                    allGroups = await groupsRes.json();
                 }
                 if (teachersRes.ok) {
-                    const teachers = await teachersRes.json();
-                    const select = document.getElementById('scheduleTeacherId');
-                    select.innerHTML = '<option value="">Выберите преподавателя</option>' + 
-                        teachers.map(t => `<option value="${t.id}">${t.full_name || t.username}</option>`).join('');
+                    allTeachers = await teachersRes.json();
                 }
+                onScheduleCourseChange();
             } catch (error) {
                 console.error('Error loading form data:', error);
             }
+        }
+
+        function onScheduleCourseChange() {
+            const courseId = parseInt(document.getElementById('scheduleCourseId').value, 10);
+            const groupSelect = document.getElementById('scheduleGroupId');
+            const teacherSelect = document.getElementById('scheduleTeacherId');
+
+            if (!courseId) {
+                groupSelect.innerHTML = '<option value="">Сначала выберите курс</option>';
+                teacherSelect.innerHTML = '<option value="">Сначала выберите курс</option>';
+                return;
+            }
+
+            const availableGroups = allGroups.filter(g => (g.course_ids || []).includes(courseId));
+            const availableTeachers = allTeachers.filter(t => (t.course_ids || []).includes(courseId));
+
+            groupSelect.innerHTML = availableGroups.length
+                ? '<option value="">Выберите группу</option>' + availableGroups.map(g => `<option value="${g.id}">${g.name}</option>`).join('')
+                : '<option value="">Нет групп, привязанных к этому курсу</option>';
+
+            teacherSelect.innerHTML = availableTeachers.length
+                ? '<option value="">Выберите преподавателя</option>' + availableTeachers.map(t => `<option value="${t.id}">${t.full_name}</option>`).join('')
+                : '<option value="">Нет преподавателей, закреплённых за этим курсом</option>';
         }
 
         async function loadSchedule() {
@@ -275,14 +302,21 @@
                         tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--gray-500);">Нет занятий в расписании</td></tr>';
                         return;
                     }
+                    const courseMap = {};
+                    allCourses.forEach(c => courseMap[c.id] = c.name);
+                    const groupMap = {};
+                    allGroups.forEach(g => groupMap[g.id] = g.name);
+                    const teacherMap = {};
+                    allTeachers.forEach(t => teacherMap[t.id] = t.full_name);
+
                     tbody.innerHTML = schedule.map(item => `
                         <tr>
                             <td>${item.id}</td>
                             <td>${formatDate(item.date)}</td>
                             <td>${formatTime(item.start_time)} - ${formatTime(item.end_time)}</td>
-                            <td>Курс #${item.course_id}</td>
-                            <td>Группа #${item.group_id}</td>
-                            <td>Преподаватель #${item.teacher_id}</td>
+                            <td>${courseMap[item.course_id] || `Курс #${item.course_id}`}</td>
+                            <td>${groupMap[item.group_id] || `Группа #${item.group_id}`}</td>
+                            <td>${teacherMap[item.teacher_id] || `Преподаватель #${item.teacher_id}`}</td>
                             <td>${item.classroom || '-'}</td>
                             <td>
                                 <button class="btn btn-secondary btn-sm" onclick="editSchedule(${item.id})"><i class="fas fa-edit"></i></button>
@@ -363,8 +397,8 @@
             showNotification('Редактирование будет доступно в следующей версии');
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
-            loadScheduleFormData();
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadScheduleFormData();
             loadSchedule();
         });
     </script>

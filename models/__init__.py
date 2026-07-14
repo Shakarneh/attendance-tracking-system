@@ -6,6 +6,7 @@
 Импортируйте модели из этого пакета: from models import User, Course, ...
 """
 
+from models.associations import course_groups, teacher_courses
 from models.user import User, ROLE_ADMIN, ROLE_TEACHER
 from models.teacher import Teacher
 from models.course import Course
@@ -36,4 +37,6 @@ __all__ = [
     "STATUS_CANCELLED",
     "AttendanceRecord",
     "AttendanceLog",
+    "course_groups",
+    "teacher_courses",
 ]

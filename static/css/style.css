@@ -362,7 +362,7 @@ a:hover {
     height: 100vh;
     overflow-y: auto;
     z-index: 100;
-    transition: var(--transition);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
 .sidebar-logo {
@@ -505,6 +505,7 @@ a:hover {
     flex: 1;
     padding: 24px 32px 32px;
     min-height: 100vh;
+    width: calc(100% - var(--sidebar-width));
 }
 
 /* ============================================
@@ -553,6 +554,23 @@ a:hover {
 
 .menu-toggle:hover {
     color: var(--gray-800);
+}
+
+/* Оверлей для мобильного меню */
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 99;
+    transition: opacity 0.3s ease;
+}
+
+.sidebar-overlay.active {
+    display: block;
 }
 
 /* ============================================
@@ -1284,62 +1302,94 @@ textarea.form-control {
 
 /* Мобильные устройства */
 @media (max-width: 768px) {
+    /* Сайдбар */
     .sidebar {
         transform: translateX(-100%);
         width: 280px;
         box-shadow: var(--shadow-lg);
+        border-right: none;
     }
     
     .sidebar.open {
         transform: translateX(0);
     }
     
+    .sidebar-overlay.active {
+        display: block;
+    }
+    
     .main-content {
         margin-left: 0;
         padding: 16px;
+        width: 100%;
     }
     
+    /* Верхняя панель */
     .top-bar {
         flex-direction: column;
         align-items: stretch;
         gap: 12px;
+        padding-bottom: 12px;
     }
     
     .top-bar-actions {
         justify-content: flex-start;
+        gap: 8px;
     }
     
     .menu-toggle {
         display: flex !important;
     }
     
+    .page-title h1 {
+        font-size: 22px;
+    }
+    
+    /* Статистика */
     .stats-grid {
         grid-template-columns: 1fr 1fr;
         gap: 12px;
     }
     
     .stat-card {
-        padding: 16px;
+        padding: 14px 16px;
+    }
+    
+    .stat-icon {
+        width: 44px;
+        height: 44px;
+        font-size: 20px;
     }
     
     .stat-info .number {
         font-size: 22px;
     }
     
-    .login-features {
+    .stat-info h4 {
+        font-size: 12px;
+    }
+    
+    /* Формы */
+    .form-grid {
         grid-template-columns: 1fr;
+        gap: 12px;
     }
     
-    .login-box {
-        padding: 24px 20px;
+    .form-grid .full-width {
+        grid-column: 1;
     }
     
-    .attendance-grid {
-        grid-template-columns: 1fr 1fr;
+    /* Таблицы */
+    table th,
+    table td {
+        padding: 10px 12px;
+        font-size: 13px;
     }
     
+    /* Карточки */
     .card {
         padding: 16px;
+        margin-bottom: 16px;
     }
     
     .card-header {
@@ -1347,6 +1397,11 @@ textarea.form-control {
         align-items: stretch;
     }
     
+    .card-header h3 {
+        font-size: 16px;
+    }
+    
+    /* Модальные окна */
     .modal {
         max-width: 100%;
         margin: 10px;
@@ -1357,51 +1412,52 @@ textarea.form-control {
         padding: 16px;
     }
     
-    .search-box input {
-        min-width: 120px;
+    .modal-header {
+        padding: 16px 18px;
     }
     
-    .btn {
-        padding: 8px 16px;
+    .modal-footer {
+        padding: 14px 18px;
+        flex-direction: column;
+    }
+    
+    .modal-footer .btn {
+        justify-content: center;
+        width: 100%;
+    }
+    
+    /* Посещаемость */
+    .attendance-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        max-height: 300px;
+    }
+    
+    .attendance-item {
+        padding: 8px 12px;
         font-size: 13px;
     }
-}
-
-/* Маленькие телефоны */
-@media (max-width: 480px) {
-    .stats-grid {
-        grid-template-columns: 1fr;
+    
+    .attendance-item .student-name {
+        font-size: 13px;
     }
     
-    .attendance-grid {
-        grid-template-columns: 1fr;
+    .attendance-item .status-toggle {
+        width: 36px;
+        height: 22px;
     }
     
-    .main-content {
-        padding: 12px;
+    .attendance-item .status-toggle::after {
+        width: 18px;
+        height: 18px;
     }
     
-    .page-title h1 {
-        font-size: 20px;
+    .attendance-item.present .status-toggle::after,
+    .attendance-item.absent .status-toggle::after {
+        left: 16px;
     }
     
-    .login-container {
-        padding: 0;
-    }
-    
-    .login-box {
-        padding: 20px 16px;
-    }
-    
-    .top-bar-actions {
-        flex-direction: column;
-        align-items: stretch;
-    }
-    
-    .top-bar-actions .btn {
-        justify-content: center;
-    }
-    
+    /* Поиск */
     .search-box {
         width: 100%;
     }
@@ -1411,9 +1467,126 @@ textarea.form-control {
         width: 100%;
     }
     
-    table th,
-    table td {
-        padding: 8px 12px;
+    /* Кнопки */
+    .btn {
+        padding: 8px 14px;
+        font-size: 13px;
+    }
+    
+    .btn-sm {
+        padding: 5px 12px;
+        font-size: 12px;
+    }
+    
+    .btn-lg {
+        padding: 12px 20px;
+        font-size: 15px;
+    }
+    
+    /* Авторизация */
+    .login-box {
+        padding: 24px 20px;
+    }
+    
+    .login-features {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+    
+    .feature-item {
+        padding: 10px 14px;
+        font-size: 12px;
+    }
+    
+    .login-header h2 {
+        font-size: 20px;
+    }
+}
+
+/* Маленькие телефоны */
+@media (max-width: 480px) {
+    .main-content {
+        padding: 12px;
+    }
+    
+    .stats-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+    
+    .stat-card {
+        padding: 12px 14px;
+    }
+    
+    .stat-icon {
+        width: 40px;
+        height: 40px;
+        font-size: 18px;
+    }
+    
+    .stat-info .number {
+        font-size: 20px;
+    }
+    
+    .attendance-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .page-title h1 {
+        font-size: 18px;
+    }
+    
+    .page-title p {
+        font-size: 13px;
+    }
+    
+    .login-container {
+        padding: 0;
+    }
+    
+    .login-box {
+        padding: 18px 14px;
+        border-radius: 10px;
+    }
+    
+    .login-logo {
+        font-size: 20px;
+    }
+    
+    .login-logo i {
+        font-size: 28px;
+    }
+    
+    .login-header h2 {
+        font-size: 18px;
+    }
+    
+    .login-subtitle {
+        font-size: 13px;
+    }
+    
+    .top-bar-actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+    
+    .top-bar-actions .btn {
+        justify-content: center;
+        width: 100%;
+    }
+    
+    .top-bar-actions .search-box {
+        width: 100%;
+    }
+    
+    .form-options {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+    
+    .checkbox-container {
         font-size: 13px;
     }
     
@@ -1422,7 +1595,65 @@ textarea.form-control {
     }
     
     .modal-footer .btn {
+        width: 100%;
         justify-content: center;
+    }
+    
+    .card {
+        padding: 14px;
+        margin-bottom: 12px;
+    }
+    
+    .card-header {
+        gap: 8px;
+    }
+    
+    .card-header h3 {
+        font-size: 15px;
+    }
+    
+    table {
+        font-size: 12px;
+    }
+    
+    table th,
+    table td {
+        padding: 8px 10px;
+        font-size: 12px;
+    }
+    
+    table th {
+        font-size: 11px;
+    }
+    
+    .btn {
+        padding: 8px 12px;
+        font-size: 12px;
+        gap: 6px;
+    }
+    
+    .btn-sm {
+        padding: 4px 10px;
+        font-size: 11px;
+    }
+    
+    .badge {
+        font-size: 11px;
+        padding: 3px 10px;
+    }
+    
+    .alert {
+        font-size: 13px;
+        padding: 10px 12px;
+    }
+    
+    .form-group label {
+        font-size: 13px;
+    }
+    
+    .form-control {
+        padding: 8px 12px;
+        font-size: 13px;
     }
 }
 
@@ -1463,6 +1694,7 @@ textarea.form-control {
     .main-content {
         margin-left: 0 !important;
         padding: 20px !important;
+        width: 100% !important;
     }
     
     .card {

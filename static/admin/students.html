@@ -82,7 +82,7 @@
                     <table>
                         <thead>
                             <tr>
-                                <th>ID</th>
+                                <th>#</th>
                                 <th>ФИО</th>
                                 <th>Группа</th>
                                 <th>Курс</th>
@@ -287,9 +287,9 @@
                     const groups = groupsRes.ok ? await groupsRes.json() : [];
                     const groupMap = {};
                     groups.forEach(g => groupMap[g.id] = g.name);
-                    tbody.innerHTML = students.map(student => `
+                    tbody.innerHTML = students.map((student, index) => `
                         <tr>
-                            <td>${student.id}</td>
+                            <td>${index + 1}</td>
                             <td><strong>${student.full_name}</strong></td>
                             <td>${groupMap[student.group_id] || `#${student.group_id}`}</td>
                             <td>-</td>

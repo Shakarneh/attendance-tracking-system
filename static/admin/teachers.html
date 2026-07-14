@@ -55,7 +55,7 @@
             <!-- Content -->
             <div class="card">
                 <div class="flex gap-2">
-                    <button class="btn btn-primary" onclick="openModal('addTeacherModal')">
+                    <button class="btn btn-primary" onclick="openCreateTeacherModal()">
                         <i class="fas fa-user-plus"></i> Добавить преподавателя
                     </button>
                 </div>
@@ -65,11 +65,11 @@
                 <div style="grid-column: 1 / -1; text-align: center; color: var(--gray-500); padding: 20px;">Загрузка...</div>
             </div>
 
-            <!-- Add Teacher Modal -->
+            <!-- Add/Edit Teacher Modal -->
             <div class="modal-overlay" id="addTeacherModal">
                 <div class="modal">
                     <div class="modal-header">
-                        <h3><i class="fas fa-user-plus"></i> Добавить преподавателя</h3>
+                        <h3 id="teacherModalTitle"><i class="fas fa-user-plus"></i> Добавить преподавателя</h3>
                         <button class="modal-close" onclick="closeModal('addTeacherModal')">&times;</button>
                     </div>
                     <div class="modal-body">
@@ -80,11 +80,11 @@
                                 <label>ФИО *</label>
                                 <input type="text" class="form-control" id="teacherName" placeholder="Иванов Иван Иванович" required>
                             </div>
-                            <div class="form-group">
+                            <div class="form-group" id="teacherUsernameGroup">
                                 <label>Логин *</label>
                                 <input type="text" class="form-control" id="teacherUsername" placeholder="ivanov" required>
                             </div>
-                            <div class="form-group">
+                            <div class="form-group" id="teacherPasswordGroup">
                                 <label>Пароль *</label>
                                 <input type="password" class="form-control" id="teacherPassword" placeholder="Минимум 6 символов" required>
                             </div>
@@ -92,11 +92,17 @@
                                 <label>Кафедра</label>
                                 <input type="text" class="form-control" id="teacherDepartment" placeholder="Кафедра ИТ">
                             </div>
+                            <div class="form-group">
+                                <label>Курсы (преподаватель может вести несколько)</label>
+                                <div id="teacherCoursesList" style="max-height: 220px; overflow-y: auto; border: 1px solid var(--gray-200, #e5e7eb); border-radius: 8px; padding: 8px;">
+                                    Загрузка курсов...
+                                </div>
+                            </div>
                         </form>
                     </div>
                     <div class="modal-footer">
                         <button class="btn btn-secondary" onclick="closeModal('addTeacherModal')">Отмена</button>
-                        <button class="btn btn-primary" onclick="createTeacher()">Добавить преподавателя</button>
+                        <button class="btn btn-primary" id="teacherSubmitBtn" onclick="createTeacher()">Добавить преподавателя</button>
                     </div>
                 </div>
             </div>
@@ -180,6 +186,71 @@
         });
 
         // TEACHERS LOGIC
+        let allCourses = [];
+        let editingTeacherId = null;   // null = режим создания, иначе — редактирование
+
+        async function loadCourses() {
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch('/api/courses', { headers: { 'Authorization': `Bearer ${token}` } });
+                if (response.ok) {
+                    const data = await response.json();
+                    allCourses = data.items || data || [];
+                }
+            } catch (error) {
+                console.error('Error loading courses:', error);
+            }
+        }
+
+        function renderTeacherCourseCheckboxes(selectedIds = []) {
+            const container = document.getElementById('teacherCoursesList');
+            if (!allCourses.length) {
+                container.innerHTML = '<div style="color: var(--gray-500); font-size: 13px;">Сначала создайте хотя бы один курс</div>';
+                return;
+            }
+            container.innerHTML = allCourses.map(c => `
+                <label style="display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer;">
+                    <input type="checkbox" class="teacher-course-checkbox" value="${c.id}" ${selectedIds.includes(c.id) ? 'checked' : ''}>
+                    <span>${c.name}</span>
+                </label>
+            `).join('');
+        }
+
+        function getSelectedTeacherCourseIds() {
+            return Array.from(document.querySelectorAll('.teacher-course-checkbox:checked')).map(el => parseInt(el.value, 10));
+        }
+
+        function openCreateTeacherModal() {
+            editingTeacherId = null;
+            document.getElementById('teacherModalTitle').innerHTML = '<i class="fas fa-user-plus"></i> Добавить преподавателя';
+            document.getElementById('teacherSubmitBtn').textContent = 'Добавить преподавателя';
+            document.getElementById('teacherUsernameGroup').style.display = 'block';
+            document.getElementById('teacherPasswordGroup').style.display = 'block';
+            document.getElementById('teacherUsername').required = true;
+            document.getElementById('teacherPassword').required = true;
+            document.getElementById('teacherError').style.display = 'none';
+            document.getElementById('addTeacherForm').reset();
+            renderTeacherCourseCheckboxes([]);
+            openModal('addTeacherModal');
+        }
+
+        function openEditTeacherModal(teacher) {
+            editingTeacherId = teacher.id;
+            document.getElementById('teacherModalTitle').innerHTML = '<i class="fas fa-edit"></i> Редактировать преподавателя';
+            document.getElementById('teacherSubmitBtn').textContent = 'Сохранить изменения';
+            // Логин/пароль относятся к учётной записи, а не к профилю — при редактировании их не меняем здесь
+            // (для сброса пароля есть отдельная кнопка-ключ).
+            document.getElementById('teacherUsernameGroup').style.display = 'none';
+            document.getElementById('teacherPasswordGroup').style.display = 'none';
+            document.getElementById('teacherUsername').required = false;
+            document.getElementById('teacherPassword').required = false;
+            document.getElementById('teacherError').style.display = 'none';
+            document.getElementById('teacherName').value = teacher.full_name || '';
+            document.getElementById('teacherDepartment').value = teacher.department || '';
+            renderTeacherCourseCheckboxes(teacher.course_ids || []);
+            openModal('addTeacherModal');
+        }
+
         async function loadTeachers() {
             const token = localStorage.getItem('access_token');
             try {
@@ -196,6 +267,9 @@
                         return;
                     }
                     
+                    window.__teachersById = {};
+                    teachers.forEach(t => window.__teachersById[t.id] = t);
+
                     grid.innerHTML = teachers.map(teacher => `
                         <div class="card" style="margin: 0;">
                             <div class="flex" style="align-items: center; gap: 16px;">
@@ -207,9 +281,12 @@
                                     <p style="color: var(--gray-500); font-size: 14px;">${teacher.user?.username || 'Пользователь'}</p>
                                 </div>
                             </div>
-                            <div style="margin-top: 12px;">
+                            <div style="margin-top: 12px; display: flex; gap: 6px; flex-wrap: wrap;">
                                 <span class="badge badge-info">${teacher.department || 'Без кафедры'}</span>
                             </div>
+                            <p style="color: var(--gray-500); font-size: 13px; margin-top: 8px;">
+                                Курсы: ${teacher.course_names && teacher.course_names.length ? teacher.course_names.join(', ') : '<em>не назначены</em>'}
+                            </p>
                             <div class="flex gap-2" style="margin-top: 12px;">
                                 <button class="btn btn-secondary btn-sm" onclick="editTeacher(${teacher.id})"><i class="fas fa-edit"></i></button>
                                 <button class="btn btn-secondary btn-sm" onclick="resetTeacherPassword(${teacher.user?.id})" title="Сбросить пароль"><i class="fas fa-key"></i></button>
@@ -229,15 +306,46 @@
             errorDiv.style.display = 'none';
             
             const fullName = document.getElementById('teacherName').value.trim();
-            const username = document.getElementById('teacherUsername').value.trim();
-            const password = document.getElementById('teacherPassword').value;
             const department = document.getElementById('teacherDepartment').value.trim() || null;
-            
+            const courseIds = getSelectedTeacherCourseIds();
+
             if (!fullName) {
                 errorDiv.textContent = 'Введите ФИО';
                 errorDiv.style.display = 'block';
                 return;
             }
+
+            // Режим редактирования — просто обновляем профиль преподавателя.
+            if (editingTeacherId !== null) {
+                try {
+                    const response = await fetch(`/api/teachers/${editingTeacherId}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ full_name: fullName, department, course_ids: courseIds })
+                    });
+                    if (response.ok) {
+                        closeModal('addTeacherModal');
+                        loadTeachers();
+                        showNotification('Преподаватель обновлён!');
+                    } else {
+                        const error = await response.json();
+                        errorDiv.textContent = error.detail || 'Ошибка сохранения';
+                        errorDiv.style.display = 'block';
+                    }
+                } catch (error) {
+                    errorDiv.textContent = 'Ошибка соединения с сервером';
+                    errorDiv.style.display = 'block';
+                }
+                return;
+            }
+
+            // Режим создания — сначала учётная запись, потом профиль.
+            const username = document.getElementById('teacherUsername').value.trim();
+            const password = document.getElementById('teacherPassword').value;
+
             if (!username) {
                 errorDiv.textContent = 'Введите логин';
                 errorDiv.style.display = 'block';
@@ -281,7 +389,8 @@
                     body: JSON.stringify({
                         user_id: user.id,
                         full_name: fullName,
-                        department: department
+                        department: department,
+                        course_ids: courseIds
                     })
                 });
                 
@@ -358,10 +467,15 @@
         }
 
         function editTeacher(id) {
-            showNotification('Редактирование будет доступно в следующей версии', 'info');
+            const teacher = window.__teachersById && window.__teachersById[id];
+            if (!teacher) return;
+            openEditTeacherModal(teacher);
         }
 
-        document.addEventListener('DOMContentLoaded', loadTeachers);
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadCourses();
+            loadTeachers();
+        });
     </script>
 </body>
 </html>

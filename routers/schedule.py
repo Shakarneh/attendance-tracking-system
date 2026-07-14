@@ -50,27 +50,39 @@ def _get_schedule_or_404(schedule_id: int, db: Session) -> Schedule:
 def _validate_refs(course_id: int, group_id: int, teacher_id: int, db: Session) -> None:
     """
     Проверяет существование курса, группы и преподавателя, а также то,
-    что группа принадлежит указанному курсу.
+    что группа и преподаватель привязаны к указанному курсу (связь
+    многие-ко-многим — см. models/associations.py).
 
     Ошибки:
         404 — курс, группа или преподаватель не найдены;
-        422 — группа не принадлежит указанному курсу.
+        422 — группа не привязана к курсу, либо преподаватель не привязан к курсу.
     """
-    if db.query(Course).filter(Course.id == course_id).first() is None:
+    course = db.query(Course).filter(Course.id == course_id).first()
+    if course is None:
         raise HTTPException(status_code=404, detail="Курс не найден")
 
     group = db.query(Group).filter(Group.id == group_id).first()
     if group is None:
         raise HTTPException(status_code=404, detail="Группа не найдена")
 
-    if db.query(Teacher).filter(Teacher.id == teacher_id).first() is None:
+    teacher = db.query(Teacher).filter(Teacher.id == teacher_id).first()
+    if teacher is None:
         raise HTTPException(status_code=404, detail="Преподаватель не найден")
 
-    # Группа должна относиться к тому же курсу, что и запись расписания.
-    if group.course_id != course_id:
+    # Группа должна быть привязана к этому курсу (многие-ко-многим).
+    if group.id not in {g.id for g in course.groups}:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Группа не принадлежит указанному курсу",
+            detail="Группа не привязана к указанному курсу. Сначала привяжите её "
+                   "на странице курса или через POST /api/courses/{id}/groups/{group_id}",
+        )
+
+    # Преподаватель должен быть закреплён за этим курсом (многие-ко-многим).
+    if teacher.id not in {t.id for t in course.teachers}:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Преподаватель не закреплён за указанным курсом. Сначала закрепите его "
+                   "на странице курса или через POST /api/courses/{id}/teachers/{teacher_id}",
         )
 
 

@@ -2,21 +2,22 @@
 Роутер управления преподавателями (CRUD).
 
 Эндпоинты (доступны только администратору):
-  - POST   /api/teachers        — создать профиль преподавателя;
+  - POST   /api/teachers        — создать профиль преподавателя (можно сразу с курсами);
   - GET    /api/teachers        — список всех преподавателей;
   - GET    /api/teachers/{id}   — один преподаватель по ID;
-  - PUT    /api/teachers/{id}   — редактировать ФИО / кафедру;
+  - PUT    /api/teachers/{id}   — редактировать ФИО / кафедру / список курсов;
   - DELETE /api/teachers/{id}   — удалить (если нет занятий в расписании).
 
 Профиль преподавателя привязан к учётной записи пользователя (User)
-с ролью "teacher". Один пользователь — один профиль преподавателя.
+с ролью "teacher". Один пользователь — один преподаватель. Один
+преподаватель может вести несколько курсов (многие-ко-многим).
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import User, Teacher, ROLE_TEACHER
+from models import User, Teacher, Course, ROLE_TEACHER
 from schemas import TeacherCreate, TeacherUpdate, TeacherOut
 from middleware.auth import require_admin
 
@@ -29,11 +30,7 @@ router = APIRouter(
 
 
 def _get_teacher_or_404(teacher_id: int, db: Session) -> Teacher:
-    """
-    Находит преподавателя по ID или возбуждает 404.
-
-    Вспомогательная функция, чтобы не повторять поиск в каждом эндпоинте.
-    """
+    """Находит преподавателя по ID или возбуждает 404."""
     teacher = db.query(Teacher).filter(Teacher.id == teacher_id).first()
     if teacher is None:
         raise HTTPException(
@@ -41,6 +38,34 @@ def _get_teacher_or_404(teacher_id: int, db: Session) -> Teacher:
             detail="Преподаватель не найден",
         )
     return teacher
+
+
+def _get_courses_or_404(course_ids: list[int], db: Session) -> list[Course]:
+    """Находит все курсы по списку ID или возбуждает 404, если какого-то нет."""
+    if not course_ids:
+        return []
+    courses = db.query(Course).filter(Course.id.in_(course_ids)).all()
+    found_ids = {c.id for c in courses}
+    missing = set(course_ids) - found_ids
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Курсы не найдены: {sorted(missing)}",
+        )
+    return courses
+
+
+def _to_out(teacher: Teacher) -> TeacherOut:
+    """Собирает TeacherOut вручную (course_ids/course_names — вычисляемые поля)."""
+    return TeacherOut(
+        id=teacher.id,
+        user_id=teacher.user_id,
+        full_name=teacher.full_name,
+        department=teacher.department,
+        user=teacher.user,
+        course_ids=[c.id for c in teacher.courses],
+        course_names=[c.name for c in teacher.courses],
+    )
 
 
 @router.post(
@@ -51,15 +76,16 @@ def _get_teacher_or_404(teacher_id: int, db: Session) -> Teacher:
 )
 def create_teacher(data: TeacherCreate, db: Session = Depends(get_db)):
     """
-    Создаёт профиль преподавателя, привязанный к существующему пользователю.
+    Создаёт профиль преподавателя, привязанный к существующему пользователю,
+    и при желании сразу закрепляет за ним курсы.
 
     Тело запроса:
-        {"user_id": 2, "full_name": "Иванов Иван", "department": "Кафедра ИТ"}
+        {"user_id": 2, "full_name": "Иванов Иван", "department": "Кафедра ИТ", "course_ids": [1, 2]}
 
     Ответ (201): данные созданного преподавателя.
 
     Ошибки:
-        404 — пользователь с указанным user_id не найден;
+        404 — пользователь или один из course_ids не найден;
         409 — у пользователя уже есть профиль преподавателя;
         422 — роль пользователя не "teacher".
     """
@@ -86,15 +112,18 @@ def create_teacher(data: TeacherCreate, db: Session = Depends(get_db)):
             detail="У этого пользователя уже есть профиль преподавателя",
         )
 
+    courses = _get_courses_or_404(data.course_ids, db)
+
     teacher = Teacher(
         user_id=data.user_id,
         full_name=data.full_name,
         department=data.department,
     )
+    teacher.courses = courses
     db.add(teacher)
     db.commit()
     db.refresh(teacher)
-    return teacher
+    return _to_out(teacher)
 
 
 @router.get(
@@ -108,7 +137,8 @@ def list_teachers(db: Session = Depends(get_db)):
 
     Ответ (200): массив объектов преподавателей.
     """
-    return db.query(Teacher).order_by(Teacher.id).all()
+    teachers = db.query(Teacher).order_by(Teacher.id).all()
+    return [_to_out(t) for t in teachers]
 
 
 @router.get(
@@ -123,7 +153,7 @@ def get_teacher(teacher_id: int, db: Session = Depends(get_db)):
     Ответ (200): данные преподавателя.
     Ошибки: 404 — преподаватель не найден.
     """
-    return _get_teacher_or_404(teacher_id, db)
+    return _to_out(_get_teacher_or_404(teacher_id, db))
 
 
 @router.put(
@@ -137,25 +167,29 @@ def update_teacher(
     db: Session = Depends(get_db),
 ):
     """
-    Редактирует ФИО и/или кафедру преподавателя.
+    Редактирует ФИО, кафедру и/или список курсов преподавателя.
+
+    Если передан course_ids — он полностью заменяет текущий список курсов
+    преподавателя (а не добавляется к нему).
 
     Тело запроса (передавать можно только изменяемые поля):
-        {"full_name": "Петров Пётр", "department": "Кафедра математики"}
+        {"full_name": "Петров Пётр", "department": "Кафедра математики", "course_ids": [1, 3]}
 
     Ответ (200): обновлённые данные преподавателя.
-    Ошибки: 404 — преподаватель не найден.
+    Ошибки: 404 — преподаватель или один из course_ids не найден.
     """
     teacher = _get_teacher_or_404(teacher_id, db)
 
-    # Обновляем только те поля, которые были переданы в запросе.
     if data.full_name is not None:
         teacher.full_name = data.full_name
     if data.department is not None:
         teacher.department = data.department
+    if data.course_ids is not None:
+        teacher.courses = _get_courses_or_404(data.course_ids, db)
 
     db.commit()
     db.refresh(teacher)
-    return teacher
+    return _to_out(teacher)
 
 
 @router.delete(
@@ -166,6 +200,8 @@ def update_teacher(
 def delete_teacher(teacher_id: int, db: Session = Depends(get_db)):
     """
     Удаляет преподавателя, если у него нет занятий в расписании.
+
+    Связи с курсами (teacher_courses) удаляются автоматически вместе с преподавателем.
 
     Ответ (204): преподаватель удалён (тело ответа пустое).
 

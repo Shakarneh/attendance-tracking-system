@@ -26,7 +26,7 @@ from openpyxl.utils import get_column_letter
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import AttendanceRecord, Course, Group, Lesson, Schedule, Student, Teacher, STATUS_DONE
+from models import AttendanceRecord, Course, Group, Lesson, Schedule, Student, Teacher, STATUS_DONE, course_groups
 from schemas import ExamReportRow, SummaryReportRow
 from middleware.auth import require_admin
 
@@ -95,7 +95,12 @@ def _collect_summary_rows(
     for sch in schedules:
         lessons_by_group.setdefault(sch.group_id, []).append(sch.lesson.id)
 
-    students_q = db.query(Student).join(Group).filter(Group.course_id == course_id)
+    students_q = (
+        db.query(Student)
+        .join(Group, Student.group_id == Group.id)
+        .join(course_groups, course_groups.c.group_id == Group.id)
+        .filter(course_groups.c.course_id == course_id)
+    )
     if group_id is not None:
         students_q = students_q.filter(Student.group_id == group_id)
     students = students_q.order_by(Group.name, Student.full_name).all()
@@ -339,7 +344,9 @@ def export_report(
     if group_id is not None:
         students_q = students_q.filter(Student.group_id == group_id)
     if course_id is not None:
-        students_q = students_q.filter(Group.course_id == course_id)
+        students_q = students_q.join(course_groups, course_groups.c.group_id == Group.id).filter(
+            course_groups.c.course_id == course_id
+        )
     students = students_q.order_by(Group.name, Student.full_name).all()
 
     wb = Workbook()
@@ -363,7 +370,10 @@ def export_report(
 
     for student in students:
         group = student.group
-        course = group.course if group else None
+        if course_id is not None:
+            course_display = next((c.name for c in group.courses if c.id == course_id), "-") if group else "-"
+        else:
+            course_display = ", ".join(c.name for c in group.courses) if group else "-"
         lesson_ids = done_lesson_ids_by_group.get(student.group_id, [])
         present_count = 0
         absent_count = 0
@@ -381,7 +391,7 @@ def export_report(
         row = [
             student.full_name,
             group.name if group else "-",
-            course.name if course else "-",
+            course_display,
             present_count,
             absent_count,
             f"{percent}%" if percent is not None else "нет отметок",

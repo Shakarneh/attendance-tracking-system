@@ -2,9 +2,12 @@
 Pydantic-схемы для учебных групп.
 
 Схемы описывают формат данных запросов и ответов API:
-  - GroupCreate — данные для создания группы;
-  - GroupUpdate — данные для редактирования (название группы);
+  - GroupCreate — данные для создания группы (с курсами, к которым сразу привязать);
+  - GroupUpdate — данные для редактирования (название и/или список курсов);
   - GroupOut    — данные группы в ответе API.
+
+Группа — независимая сущность, привязанная к курсам многие-ко-многим
+(одна группа может учиться сразу на нескольких курсах).
 """
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -12,24 +15,27 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class GroupCreate(BaseModel):
     """
-    Данные для создания новой группы внутри курса.
+    Данные для создания новой группы.
 
-    Внутри одного курса не может быть двух групп с одинаковым названием
-    (проверяется в роутере).
+    Название группы уникально глобально. course_ids — необязательный
+    список курсов, к которым сразу привязать группу (можно оставить пустым
+    и привязать позже через PUT).
     """
 
     name: str = Field(..., min_length=1, description="Название группы")
-    course_id: int = Field(..., gt=0, description="ID курса, которому принадлежит группа")
+    course_ids: list[int] = Field(default_factory=list, description="Курсы, к которым привязать группу")
 
 
 class GroupUpdate(BaseModel):
     """
     Данные для редактирования группы.
 
-    Меняется только название (курс группы не переносится).
+    Оба поля необязательны. Если передан course_ids — он ПОЛНОСТЬЮ заменяет
+    текущий список курсов группы (а не добавляется к нему).
     """
 
-    name: str = Field(..., min_length=1, description="Новое название группы")
+    name: str | None = Field(None, min_length=1, description="Новое название группы")
+    course_ids: list[int] | None = Field(None, description="Новый список курсов группы (заменяет текущий)")
 
 
 class GroupOut(BaseModel):
@@ -40,4 +46,5 @@ class GroupOut(BaseModel):
 
     id: int
     name: str
-    course_id: int
+    course_ids: list[int] = Field(default_factory=list)
+    course_names: list[str] = Field(default_factory=list)

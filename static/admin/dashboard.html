@@ -123,11 +123,12 @@
                                 <th>Курс</th>
                                 <th>Группа</th>
                                 <th>Преподаватель</th>
+                                <th>Статус</th>
                             </tr>
                         </thead>
                         <tbody id="scheduleBody">
                             <tr>
-                                <td colspan="5" style="text-align: center; color: var(--gray-500);">Загрузка...</td>
+                                <td colspan="6" style="text-align: center; color: var(--gray-500);">Загрузка...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -138,6 +139,11 @@
 
     <script src="/static/js/main.js"></script>
     <script>
+        // Глобальные переменные для кэширования данных
+        let coursesCache = [];
+        let teachersCache = [];
+        let groupsCache = [];
+
         const API = {
             get: async (url) => {
                 const token = localStorage.getItem('access_token');
@@ -153,12 +159,38 @@
         function formatDate(dateStr) {
             if (!dateStr) return '-';
             const d = new Date(dateStr);
-            return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            return d.toLocaleDateString('ru-RU', { 
+                day: '2-digit', 
+                month: '2-digit', 
+                year: 'numeric',
+                weekday: 'short'
+            });
         }
 
         function formatTime(timeStr) {
             if (!timeStr) return '-';
             return timeStr.slice(0, 5);
+        }
+
+        function getStatus(item) {
+            const now = new Date();
+            const lessonDate = new Date(item.date);
+            
+            // Комбинируем дату и время для точного сравнения
+            const startTimeParts = item.start_time.split(':');
+            lessonDate.setHours(parseInt(startTimeParts[0]), parseInt(startTimeParts[1]), 0);
+            
+            const endTimeParts = item.end_time.split(':');
+            const endDate = new Date(item.date);
+            endDate.setHours(parseInt(endTimeParts[0]), parseInt(endTimeParts[1]), 0);
+            
+            if (lessonDate > now) {
+                return '<span class="status-badge status-upcoming">Предстоит</span>';
+            } else if (now >= lessonDate && now <= endDate) {
+                return '<span class="status-badge status-ongoing">Идет сейчас</span>';
+            } else {
+                return '<span class="status-badge status-passed">Прошло</span>';
+            }
         }
 
         function toggleSidebar() {
@@ -183,6 +215,7 @@
 
         checkAuth();
 
+        // Загрузка информации о пользователе
         (async function loadUserInfo() {
             const token = localStorage.getItem('access_token');
             if (token) {
@@ -199,6 +232,7 @@
             }
         })();
 
+        // Закрытие сайдбара на мобильных устройствах
         document.addEventListener('click', function(e) {
             const sidebar = document.getElementById('sidebar');
             const toggle = document.querySelector('.menu-toggle');
@@ -207,9 +241,64 @@
             }
         });
 
-        async function loadStats() {
+        // Функция для загрузки всех необходимых данных для кэширования
+        async function loadCacheData() {
             const token = localStorage.getItem('access_token');
             try {
+                // Загружаем курсы
+                const coursesRes = await fetch('/api/courses', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (coursesRes.ok) {
+                    const data = await coursesRes.json();
+                    coursesCache = data.items || data || [];
+                }
+
+                // Загружаем преподавателей
+                const teachersRes = await fetch('/api/teachers', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (teachersRes.ok) {
+                    teachersCache = await teachersRes.json();
+                }
+
+                // Загружаем группы
+                const groupsRes = await fetch('/api/groups', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (groupsRes.ok) {
+                    groupsCache = await groupsRes.json();
+                }
+            } catch (error) {
+                console.error('Error loading cache data:', error);
+            }
+        }
+
+        // Функция для получения названия по ID
+        function getCourseName(courseId) {
+            const course = coursesCache.find(c => c.id === courseId || c.course_id === courseId);
+            return course ? course.name || course.title || `Курс #${courseId}` : `Курс #${courseId}`;
+        }
+
+        function getTeacherName(teacherId) {
+            const teacher = teachersCache.find(t => t.id === teacherId || t.teacher_id === teacherId);
+            return teacher ? teacher.name || teacher.full_name || `Преподаватель #${teacherId}` : `Преподаватель #${teacherId}`;
+        }
+
+        function getGroupName(groupId) {
+            const group = groupsCache.find(g => g.id === groupId || g.group_id === groupId);
+            return group ? group.name || group.title || `Группа #${groupId}` : `Группа #${groupId}`;
+        }
+
+        // Основная функция загрузки статистики и расписания
+        async function loadStats() {
+            const token = localStorage.getItem('access_token');
+            
+            try {
+                // Сначала загружаем кэш данных
+                await loadCacheData();
+
+                // Загружаем курсы для статистики
                 const coursesRes = await fetch('/api/courses', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
@@ -219,6 +308,7 @@
                     document.getElementById('totalCourses').textContent = courses.length;
                 }
 
+                // Загружаем студентов
                 const studentsRes = await fetch('/api/students', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
@@ -227,6 +317,7 @@
                     document.getElementById('totalStudents').textContent = students.length || 0;
                 }
 
+                // Загружаем преподавателей
                 const teachersRes = await fetch('/api/teachers', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
@@ -235,6 +326,7 @@
                     document.getElementById('totalTeachers').textContent = teachers.length || 0;
                 }
 
+                // Загружаем расписание
                 const scheduleRes = await fetch('/api/schedule', {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
@@ -243,27 +335,107 @@
                     document.getElementById('totalSchedules').textContent = schedule.length || 0;
                     
                     const tbody = document.getElementById('scheduleBody');
+                    
                     if (!schedule || schedule.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--gray-500);">Нет занятий в расписании</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--gray-500);">Нет занятий в расписании</td></tr>';
                     } else {
-                        const items = schedule.slice(0, 5);
-                        tbody.innerHTML = items.map(item => `
-                            <tr>
-                                <td>${formatDate(item.date)}</td>
-                                <td>${formatTime(item.start_time)} - ${formatTime(item.end_time)}</td>
-                                <td>Курс #${item.course_id}</td>
-                                <td>Группа #${item.group_id}</td>
-                                <td>Преподаватель #${item.teacher_id}</td>
-                            </tr>
-                        `).join('');
+                        // Фильтруем предстоящие занятия (включая сегодняшние)
+                        const now = new Date();
+                        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                        
+                        const upcoming = schedule
+                            .filter(item => {
+                                const itemDate = new Date(item.date);
+                                return itemDate >= today;
+                            })
+                            .sort((a, b) => {
+                                // Сортировка по дате и времени
+                                const dateA = new Date(a.date);
+                                const dateB = new Date(b.date);
+                                if (dateA.getTime() !== dateB.getTime()) {
+                                    return dateA - dateB;
+                                }
+                                return a.start_time.localeCompare(b.start_time);
+                            })
+                            .slice(0, 5); // Показываем только 5 ближайших
+                        
+                        if (upcoming.length === 0) {
+                            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--gray-500);">Нет предстоящих занятий</td></tr>';
+                        } else {
+                            tbody.innerHTML = upcoming.map(item => `
+                                <tr>
+                                    <td><strong>${formatDate(item.date)}</strong></td>
+                                    <td>${formatTime(item.start_time)} - ${formatTime(item.end_time)}</td>
+                                    <td>${getCourseName(item.course_id)}</td>
+                                    <td>${getGroupName(item.group_id)}</td>
+                                    <td>${getTeacherName(item.teacher_id)}</td>
+                                    <td>${getStatus(item)}</td>
+                                </tr>
+                            `).join('');
+                        }
                     }
                 }
             } catch (error) {
                 console.error('Error loading stats:', error);
+                const tbody = document.getElementById('scheduleBody');
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--gray-500);">Ошибка загрузки данных</td></tr>';
             }
         }
 
+        // Добавляем CSS стили для статусных бейджей
+        const style = document.createElement('style');
+        style.textContent = `
+            .status-badge {
+                display: inline-block;
+                padding: 3px 10px;
+                border-radius: 12px;
+                font-size: 11px;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+            }
+            .status-upcoming {
+                background-color: #dbeafe;
+                color: #1e40af;
+            }
+            .status-ongoing {
+                background-color: #d1fae5;
+                color: #065f46;
+                animation: pulse 2s infinite;
+            }
+            .status-passed {
+                background-color: #f3f4f6;
+                color: #6b7280;
+            }
+            @keyframes pulse {
+                0% { opacity: 1; }
+                50% { opacity: 0.6; }
+                100% { opacity: 1; }
+            }
+            .table-responsive td strong {
+                color: var(--gray-700);
+            }
+            .flex {
+                display: flex;
+            }
+            .gap-2 {
+                gap: 0.5rem;
+            }
+            .flex-wrap {
+                flex-wrap: wrap;
+            }
+            .btn-sm {
+                padding: 0.25rem 0.75rem;
+                font-size: 0.875rem;
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Загружаем данные при загрузке страницы
         document.addEventListener('DOMContentLoaded', loadStats);
+        
+        // Обновляем данные каждые 60 секунд
+        setInterval(loadStats, 60000);
     </script>
 </body>
 </html>

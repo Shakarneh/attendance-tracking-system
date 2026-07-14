@@ -2,14 +2,15 @@
 Роутер управления группами (CRUD).
 
 Эндпоинты (доступны только администратору):
-  - POST   /api/groups            — создать группу в курсе;
+  - POST   /api/groups            — создать группу (можно сразу с курсами);
   - GET    /api/groups            — список групп (фильтр по курсу);
   - GET    /api/groups/{id}       — одна группа по ID;
-  - PUT    /api/groups/{id}       — переименовать группу;
+  - PUT    /api/groups/{id}       — переименовать и/или поменять список курсов;
   - DELETE /api/groups/{id}       — удалить группу (если в ней нет студентов).
 
-Ограничение: внутри одного курса не может быть двух групп с одинаковым
-названием.
+Группа — независимая сущность, привязанная к курсам многие-ко-многим:
+одна и та же группа может учиться сразу на нескольких курсах. Название
+группы уникально глобально (не в рамках курса, как было раньше).
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -39,24 +40,41 @@ def _get_group_or_404(group_id: int, db: Session) -> Group:
     return group
 
 
-def _ensure_unique_name(course_id: int, name: str, db: Session, exclude_id: int | None = None) -> None:
-    """
-    Проверяет, что в курсе нет другой группы с таким же названием.
+def _get_courses_or_404(course_ids: list[int], db: Session) -> list[Course]:
+    """Находит все курсы по списку ID или возбуждает 404, если какого-то нет."""
+    if not course_ids:
+        return []
+    courses = db.query(Course).filter(Course.id.in_(course_ids)).all()
+    found_ids = {c.id for c in courses}
+    missing = set(course_ids) - found_ids
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Курсы не найдены: {sorted(missing)}",
+        )
+    return courses
 
-    Параметры:
-        exclude_id — ID группы, которую нужно исключить из проверки
-                     (используется при редактировании самой группы).
 
-    Возбуждает 409, если имя уже занято.
-    """
-    query = db.query(Group).filter(Group.course_id == course_id, Group.name == name)
+def _ensure_unique_name(name: str, db: Session, exclude_id: int | None = None) -> None:
+    """Проверяет, что название группы свободно (уникально глобально)."""
+    query = db.query(Group).filter(Group.name == name)
     if exclude_id is not None:
         query = query.filter(Group.id != exclude_id)
     if query.first() is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="В этом курсе уже есть группа с таким названием",
+            detail="Группа с таким названием уже существует",
         )
+
+
+def _to_out(group: Group) -> GroupOut:
+    """Собирает GroupOut вручную (course_ids/course_names — вычисляемые поля)."""
+    return GroupOut(
+        id=group.id,
+        name=group.name,
+        course_ids=[c.id for c in group.courses],
+        course_names=[c.name for c in group.courses],
+    )
 
 
 @router.post(
@@ -67,32 +85,26 @@ def _ensure_unique_name(course_id: int, name: str, db: Session, exclude_id: int 
 )
 def create_group(data: GroupCreate, db: Session = Depends(get_db)):
     """
-    Создаёт группу внутри указанного курса.
+    Создаёт группу, при желании сразу привязав её к курсам.
 
     Тело запроса:
-        {"name": "Группа А", "course_id": 1}
+        {"name": "ИТ-232", "course_ids": [1, 2]}
 
     Ответ (201): данные созданной группы.
 
     Ошибки:
-        404 — курс с указанным course_id не найден;
-        409 — в курсе уже есть группа с таким названием.
+        404 — один из указанных course_ids не найден;
+        409 — группа с таким названием уже существует.
     """
-    # Курс должен существовать.
-    course = db.query(Course).filter(Course.id == data.course_id).first()
-    if course is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Курс с указанным course_id не найден",
-        )
+    _ensure_unique_name(data.name, db)
+    courses = _get_courses_or_404(data.course_ids, db)
 
-    _ensure_unique_name(data.course_id, data.name, db)
-
-    group = Group(name=data.name, course_id=data.course_id)
+    group = Group(name=data.name)
+    group.courses = courses
     db.add(group)
     db.commit()
     db.refresh(group)
-    return group
+    return _to_out(group)
 
 
 @router.get(
@@ -108,14 +120,15 @@ def list_groups(
     Возвращает список групп. Можно отфильтровать по курсу.
 
     Параметры запроса:
-        course_id — если указан, вернутся только группы этого курса.
+        course_id — если указан, вернутся только группы, привязанные к этому курсу.
 
     Ответ (200): массив групп.
     """
     query = db.query(Group)
     if course_id is not None:
-        query = query.filter(Group.course_id == course_id)
-    return query.order_by(Group.id).all()
+        query = query.filter(Group.courses.any(Course.id == course_id))
+    groups = query.order_by(Group.id).all()
+    return [_to_out(g) for g in groups]
 
 
 @router.get(
@@ -130,13 +143,13 @@ def get_group(group_id: int, db: Session = Depends(get_db)):
     Ответ (200): данные группы.
     Ошибки: 404 — группа не найдена.
     """
-    return _get_group_or_404(group_id, db)
+    return _to_out(_get_group_or_404(group_id, db))
 
 
 @router.put(
     "/{group_id}",
     response_model=GroupOut,
-    summary="Переименовать группу",
+    summary="Редактировать группу",
 )
 def update_group(
     group_id: int,
@@ -144,23 +157,29 @@ def update_group(
     db: Session = Depends(get_db),
 ):
     """
-    Меняет название группы.
+    Меняет название группы и/или список привязанных курсов.
+
+    Если передан course_ids — он полностью заменяет текущий список курсов
+    группы (а не добавляется к нему).
 
     Ответ (200): обновлённые данные группы.
 
     Ошибки:
-        404 — группа не найдена;
-        409 — в курсе уже есть другая группа с таким названием.
+        404 — группа или один из course_ids не найден;
+        409 — название уже занято другой группой.
     """
     group = _get_group_or_404(group_id, db)
 
-    # Проверяем уникальность нового имени внутри того же курса.
-    _ensure_unique_name(group.course_id, data.name, db, exclude_id=group.id)
+    if data.name is not None:
+        _ensure_unique_name(data.name, db, exclude_id=group.id)
+        group.name = data.name
 
-    group.name = data.name
+    if data.course_ids is not None:
+        group.courses = _get_courses_or_404(data.course_ids, db)
+
     db.commit()
     db.refresh(group)
-    return group
+    return _to_out(group)
 
 
 @router.delete(
@@ -171,6 +190,8 @@ def update_group(
 def delete_group(group_id: int, db: Session = Depends(get_db)):
     """
     Удаляет группу, если в ней нет студентов.
+
+    Связи с курсами (course_groups) удаляются автоматически вместе с группой.
 
     Ответ (204): группа удалена (тело ответа пустое).
 

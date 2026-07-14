@@ -1,15 +1,18 @@
 """
 Модель учебной группы.
 
-Группа принадлежит одному курсу и содержит студентов.
-Внутри одного курса не может быть двух групп с одинаковым названием
-(проверяется в роутере при создании/редактировании).
+Группа — независимая сущность (реальная группа студентов), которая может
+учиться сразу на нескольких курсах (связь многие-ко-многим, см.
+models/associations.py). Название группы уникально глобально (а не в
+рамках курса, как было раньше) — это та же самая группа людей, к какому
+бы курсу её ни привязали.
 """
 
-from sqlalchemy import Column, Integer, String, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Integer, String
 from sqlalchemy.orm import relationship
 
 from database import Base
+from models.associations import course_groups
 
 
 class Group(Base):
@@ -17,29 +20,20 @@ class Group(Base):
     Таблица групп (groups).
 
     Поля:
-        id        — первичный ключ.
-        name      — название группы.
-        course_id — ссылка на курс (courses.id).
-
-    Ограничение: пара (course_id, name) уникальна — внутри одного курса
-    не может быть двух групп с одинаковым именем.
+        id   — первичный ключ.
+        name — название группы (уникально).
     """
 
     __tablename__ = "groups"
-    __table_args__ = (
-        UniqueConstraint("course_id", "name", name="uq_group_name_per_course"),
-    )
 
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, nullable=False)
-    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
+    name = Column(String, nullable=False, unique=True)
 
-    # Курс, которому принадлежит группа.
-    course = relationship("Course", back_populates="groups")
+    # Курсы, на которые записана эта группа (многие-ко-многим).
+    courses = relationship("Course", secondary=course_groups, back_populates="groups")
 
-    # Студенты группы. Каскад нужен, чтобы удаление курса корректно
-    # удаляло группы вместе со студентами. Прямое удаление группы в роутере
-    # дополнительно проверяет, что в группе нет студентов.
+    # Студенты группы. Каскад нужен, чтобы удаление группы (после проверки
+    # в роутере, что студентов нет) корректно чистило связи.
     students = relationship(
         "Student",
         back_populates="group",
@@ -54,4 +48,4 @@ class Group(Base):
     )
 
     def __repr__(self):
-        return f"<Group id={self.id} name={self.name!r} course_id={self.course_id}>"
+        return f"<Group id={self.id} name={self.name!r}>"

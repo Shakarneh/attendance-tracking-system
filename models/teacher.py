@@ -3,13 +3,16 @@
 
 Преподаватель — это профиль с дополнительными данными (ФИО, кафедра),
 привязанный к учётной записи пользователя (User) с ролью "teacher".
-Один пользователь — один преподаватель.
+Один пользователь — один преподаватель. Один преподаватель может вести
+несколько курсов, а один курс могут вести несколько преподавателей —
+связь многие-ко-многим (см. models/associations.py).
 """
 
 from sqlalchemy import Column, Integer, String, ForeignKey
 from sqlalchemy.orm import relationship
 
 from database import Base
+from models.associations import teacher_courses
 
 
 class Teacher(Base):
@@ -32,6 +35,9 @@ class Teacher(Base):
 
     # Учётная запись этого преподавателя.
     user = relationship("User", back_populates="teacher")
+
+    # Курсы, которые ведёт этот преподаватель (многие-ко-многим).
+    courses = relationship("Course", secondary=teacher_courses, back_populates="teachers")
 
     # Занятия в расписании, которые ведёт этот преподаватель.
     # Без каскадного удаления: перед удалением преподавателя в роутере

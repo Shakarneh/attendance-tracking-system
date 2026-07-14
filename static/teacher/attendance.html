@@ -230,6 +230,7 @@
         // ATTENDANCE LOGIC
         let attendanceState = {};   // { student_id: true/false }
         let currentLessonId = null;
+        let currentStudents = [];   // Сохраняем список студентов для отладки
 
         function onDateFilterChange() {
             const val = document.getElementById('lessonsDateFilter').value;
@@ -298,11 +299,24 @@
                     return;
                 }
                 const data = await response.json();
+                
+                // 🔍 ДИАГНОСТИКА
+                console.log('=== ОТКРЫТИЕ ЗАНЯТИЯ ===');
+                console.log('Lesson ID:', lessonId);
+                console.log('Полученные данные:', data);
+                console.log('Количество студентов в ответе:', data.students?.length || 0);
+                if (data.students && data.students.length > 0) {
+                    console.log('Первый студент:', data.students[0]);
+                    console.log('Ключи первого студента:', Object.keys(data.students[0]));
+                }
+                console.log('===========================');
+                
                 currentLessonId = lessonId;
+                currentStudents = data.students || [];
                 document.getElementById('attendanceTopic').value = data.topic || '';
                 document.getElementById('attendanceNotes').value = data.notes || '';
-                document.getElementById('groupNameDisplay').textContent = `Занятие #${lessonId}`;
-                renderAttendance(data.students);
+                document.getElementById('groupNameDisplay').textContent = `Занятие #${lessonId} - Группа ${data.group_name || ''}`;
+                renderAttendance(data.students || []);
                 document.getElementById('attendanceSection').style.display = 'block';
                 document.getElementById('attendanceSection').scrollIntoView({ behavior: 'smooth' });
             } catch (error) {
@@ -313,6 +327,7 @@
 
         function closeAttendanceSection() {
             currentLessonId = null;
+            currentStudents = [];
             document.getElementById('attendanceSection').style.display = 'none';
         }
 
@@ -321,22 +336,33 @@
             grid.innerHTML = '';
             attendanceState = {};
 
+            console.log('renderAttendance получил студентов:', students);
+            console.log('Количество студентов:', students?.length || 0);
+
             if (!students || students.length === 0) {
                 grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; color: var(--gray-500); padding: 40px;">В группе нет студентов</div>';
                 updateStats();
                 return;
             }
 
-            students.forEach((student) => {
-                const id = `student-${student.id}`;
-                // Если отметка уже была — используем её, иначе по умолчанию "присутствует".
+            students.forEach((student, index) => {
+                // ✅ ИСПРАВЛЕНИЕ: Используем student_id или id
+                const studentId = student.student_id || student.id;
+                
+                if (!studentId) {
+                    console.error(`Студент #${index} не имеет ID:`, student);
+                    return;
+                }
+                
+                const id = `student-${studentId}`;
+                // Если отметка уже была — используем её, иначе по умолчанию "присутствует"
                 attendanceState[id] = student.present === null || student.present === undefined ? true : student.present;
 
                 const div = document.createElement('div');
                 div.className = `attendance-item ${attendanceState[id] ? 'present' : 'absent'}`;
                 div.id = id;
                 div.innerHTML = `
-                    <span class="student-name">${student.full_name}</span>
+                    <span class="student-name">${student.full_name || 'Без имени'}</span>
                     <span class="status-toggle" onclick="event.stopPropagation(); toggleStudent('${id}')"></span>
                 `;
                 div.onclick = function(e) {
@@ -346,13 +372,17 @@
                 grid.appendChild(div);
             });
 
+            console.log('attendanceState создан:', attendanceState);
+            console.log('Количество студентов в attendanceState:', Object.keys(attendanceState).length);
             updateStats();
         }
 
         function toggleStudent(id) {
             attendanceState[id] = !attendanceState[id];
             const item = document.getElementById(id);
-            item.className = `attendance-item ${attendanceState[id] ? 'present' : 'absent'}`;
+            if (item) {
+                item.className = `attendance-item ${attendanceState[id] ? 'present' : 'absent'}`;
+            }
             updateStats();
         }
 
@@ -379,10 +409,15 @@
             const absent = Object.values(attendanceState).filter(v => !v).length;
             document.getElementById('presentCount').textContent = present;
             document.getElementById('absentCount').textContent = absent;
+            
+            console.log(`Статистика: Всего ${Object.keys(attendanceState).length}, Присутствуют: ${present}, Отсутствуют: ${absent}`);
         }
 
         async function saveAttendance() {
-            if (!currentLessonId) return;
+            if (!currentLessonId) {
+                showNotification('❌ Занятие не выбрано');
+                return;
+            }
 
             const topic = document.getElementById('attendanceTopic').value.trim();
             const notes = document.getElementById('attendanceNotes').value.trim();
@@ -392,10 +427,24 @@
                 return;
             }
 
+            // Проверяем, есть ли студенты
+            if (Object.keys(attendanceState).length === 0) {
+                alert('Нет студентов для отметки');
+                return;
+            }
+
             const items = Object.keys(attendanceState).map(key => ({
                 student_id: parseInt(key.replace('student-', ''), 10),
                 present: attendanceState[key]
             }));
+
+            console.log('Сохраняем посещаемость:', {
+                lesson_id: currentLessonId,
+                topic: topic,
+                notes: notes,
+                items_count: items.length,
+                items: items
+            });
 
             const token = localStorage.getItem('access_token');
             try {
@@ -405,7 +454,11 @@
                         'Authorization': `Bearer ${token}`,
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({ topic, notes: notes || null, items })
+                    body: JSON.stringify({ 
+                        topic, 
+                        notes: notes || null, 
+                        items 
+                    })
                 });
 
                 if (!response.ok) {
