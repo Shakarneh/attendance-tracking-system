@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система учета посещаемости - Вход</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="login-page">
+    <div class="login-container">
+        <div class="login-box">
+            <div class="login-header">
+                <div class="login-logo">
+                    <i class="fas fa-graduation-cap"></i>
+                    <span>AttendancePro</span>
+                </div>
+                <h2>Вход в систему</h2>
+                <p class="login-subtitle">Система учета посещаемости студентов</p>
+            </div>
+            
+            <form id="loginForm" class="login-form">
+                <div id="loginError" class="alert alert-danger" style="display: none;">
+                    <i class="fas fa-exclamation-circle"></i>
+                    <span id="errorMessage">Неверный логин или пароль</span>
+                </div>
+                
+                <div class="form-group">
+                    <label for="username">
+                        <i class="fas fa-user"></i>
+                        Логин
+                    </label>
+                    <input type="text" id="username" placeholder="Введите логин" required autocomplete="username">
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">
+                        <i class="fas fa-lock"></i>
+                        Пароль
+                    </label>
+                    <div class="password-wrapper">
+                        <input type="password" id="password" placeholder="Введите пароль" required autocomplete="current-password">
+                        <button type="button" class="toggle-password" onclick="togglePassword()">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="form-options">
+                    <label class="checkbox-container">
+                        <input type="checkbox" id="remember">
+                        <span class="checkmark"></span>
+                        Запомнить меня
+                    </label>
+                    <a href="#" class="forgot-link">Забыли пароль?</a>
+                </div>
+                
+                <button type="submit" class="btn-login" id="loginBtn">
+                    <i class="fas fa-sign-in-alt"></i>
+                    Войти в систему
+                </button>
+            </form>
+            
+            <div class="login-footer">
+                <p class="demo-info">
+                    <i class="fas fa-info-circle"></i>
+                    Демо-доступ: <strong>admin</strong> / <strong>admin123</strong> или <strong>teacher</strong> / <strong>teacher123</strong>
+                </p>
+            </div>
+        </div>
+        
+        <div class="login-features">
+            <div class="feature-item">
+                <i class="fas fa-check-circle"></i>
+                <span>Быстрая отметка посещаемости</span>
+            </div>
+            <div class="feature-item">
+                <i class="fas fa-chart-bar"></i>
+                <span>Автоматические отчеты</span>
+            </div>
+            <div class="feature-item">
+                <i class="fas fa-mobile-alt"></i>
+                <span>Работа с любого устройства</span>
+            </div>
+            <div class="feature-item">
+                <i class="fas fa-file-export"></i>
+                <span>Экспорт в Excel/CSV</span>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        function togglePassword() {
+            const passwordInput = document.getElementById('password');
+            const icon = document.querySelector('.toggle-password i');
+            
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                icon.className = 'fas fa-eye-slash';
+            } else {
+                passwordInput.type = 'password';
+                icon.className = 'fas fa-eye';
+            }
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const errorDiv = document.getElementById('loginError');
+            const loginBtn = document.getElementById('loginBtn');
+            
+            errorDiv.style.display = 'none';
+            loginBtn.disabled = true;
+            loginBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Вход...';
+            
+            try {
+                const response = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: new URLSearchParams({
+                        'username': username,
+                        'password': password
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    localStorage.setItem('access_token', data.access_token);
+                    localStorage.setItem('user_id', data.user_id);
+                    localStorage.setItem('username', data.username);
+                    localStorage.setItem('role', data.role);
+                    
+                    if (data.role === 'admin') {
+                        window.location.href = '/admin/dashboard';
+                    } else if (data.role === 'teacher') {
+                        window.location.href = '/teacher/dashboard';
+                    } else {
+                        window.location.href = '/';
+                    }
+                } else {
+                    errorDiv.style.display = 'block';
+                    document.getElementById('errorMessage').textContent = data.detail || 'Неверный логин или пароль';
+                }
+            } catch (error) {
+                errorDiv.style.display = 'block';
+                document.getElementById('errorMessage').textContent = 'Ошибка соединения с сервером';
+            } finally {
+                loginBtn.disabled = false;
+                loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Войти в систему';
+            }
+        });
+
+        // Проверка существующей сессии
+        (async function checkSession() {
+            const token = localStorage.getItem('access_token');
+            if (token && window.location.pathname === '/') {
+                try {
+                    const response = await fetch('/api/me', {
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        }
+                    });
+                    
+                    if (response.ok) {
+                        const user = await response.json();
+                        if (user.role === 'admin') {
+                            window.location.href = '/admin/dashboard';
+                        } else if (user.role === 'teacher') {
+                            window.location.href = '/teacher/dashboard';
+                        }
+                    }
+                } catch (error) {
+                    console.log('Not authenticated');
+                }
+            }
+        })();
+    </script>
+</body>
+</html>

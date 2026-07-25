@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendancePro - Управление группами</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <i class="fas fa-graduation-cap"></i>
+                <span>AttendancePro</span>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/admin/dashboard"><i class="fas fa-chart-pie"></i> Дашборд</a></li>
+                <li><a href="/admin/courses"><i class="fas fa-book"></i> Курсы</a></li>
+                <li><a href="/admin/groups" class="active"><i class="fas fa-users"></i> Группы</a></li>
+                <li><a href="/admin/students"><i class="fas fa-user-graduate"></i> Студенты</a></li>
+                <li><a href="/admin/teachers"><i class="fas fa-chalkboard-teacher"></i> Преподаватели</a></li>
+                <li><a href="/admin/schedule"><i class="fas fa-calendar-alt"></i> Расписание</a></li>
+                <li class="menu-divider"></li>
+                <li><a href="/admin/reports"><i class="fas fa-file-alt"></i> Отчеты</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">A</div>
+                    <div class="user-details">
+                        <div class="name" id="userName">Администратор</div>
+                        <div class="role">Администратор</div>
+                    </div>
+                    <button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1>Управление группами</h1>
+                    <p>Создание и управление учебными группами</p>
+                </div>
+                <div class="top-bar-actions">
+                    <button class="menu-toggle" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="card">
+                <div class="flex gap-2">
+                    <button class="btn btn-primary" onclick="openModal('addGroupModal')">
+                        <i class="fas fa-plus"></i> Создать группу
+                    </button>
+                </div>
+            </div>
+
+            <div class="stats-grid" style="grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));" id="groupsGrid">
+                <div style="grid-column: 1 / -1; text-align: center; color: var(--gray-500); padding: 20px;">Загрузка...</div>
+            </div>
+
+            <!-- Add Group Modal -->
+            <div class="modal-overlay" id="addGroupModal">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h3><i class="fas fa-users"></i> Создать новую группу</h3>
+                        <button class="modal-close" onclick="closeModal('addGroupModal')">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="addGroupForm">
+                            <div id="groupError" class="alert alert-danger" style="display: none;"></div>
+                            
+                            <div class="form-group">
+                                <label>Название группы *</label>
+                                <input type="text" class="form-control" id="groupName" placeholder="Например: ИТ-21" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Курс *</label>
+                                <select class="form-control" id="groupCourseId" required>
+                                    <option value="">Выберите курс</option>
+                                </select>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="closeModal('addGroupModal')">Отмена</button>
+                        <button class="btn btn-primary" onclick="createGroup()">Создать группу</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        const API = {
+            get: async (url) => {
+                const token = localStorage.getItem('access_token');
+                return fetch(url, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+            }
+        };
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function openModal(id) {
+            document.getElementById(id).style.display = 'flex';
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        function showNotification(msg, type = 'success') {
+            alert(msg);
+        }
+
+        function checkAuth() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.href = '/login';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        }
+
+        checkAuth();
+
+        (async function loadUserInfo() {
+            const token = localStorage.getItem('access_token');
+            if (token) {
+                try {
+                    const response = await API.get('/api/me');
+                    if (response.ok) {
+                        const user = await response.json();
+                        document.getElementById('userName').textContent = user.username;
+                        document.getElementById('userAvatar').textContent = user.username[0].toUpperCase();
+                    }
+                } catch (error) {
+                    console.error('Error loading user info:', error);
+                }
+            }
+        })();
+
+        document.querySelectorAll('.modal-overlay').forEach(el => {
+            el.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.style.display = 'none';
+                }
+            });
+        });
+
+        document.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const toggle = document.querySelector('.menu-toggle');
+            if (window.innerWidth <= 768 && !sidebar.contains(e.target) && !toggle?.contains(e.target)) {
+                sidebar.classList.remove('open');
+            }
+        });
+
+        // GROUPS LOGIC
+        async function loadCoursesForSelect() {
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch('/api/courses', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    const select = document.getElementById('groupCourseId');
+                    const courses = data.items || data || [];
+                    select.innerHTML = '<option value="">Выберите курс</option>' + 
+                        courses.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                }
+            } catch (error) {
+                console.error('Error loading courses:', error);
+            }
+        }
+
+        async function loadGroups() {
+            const token = localStorage.getItem('access_token');
+            try {
+                const [groupsRes, coursesRes] = await Promise.all([
+                    fetch('/api/groups', { headers: { 'Authorization': `Bearer ${token}` } }),
+                    fetch('/api/courses', { headers: { 'Authorization': `Bearer ${token}` } })
+                ]);
+                
+                if (groupsRes.ok && coursesRes.ok) {
+                    const groups = await groupsRes.json();
+                    const coursesData = await coursesRes.json();
+                    
+                    const grid = document.getElementById('groupsGrid');
+                    const courses = coursesData.items || coursesData || [];
+                    const courseMap = {};
+                    courses.forEach(c => courseMap[c.id] = c.name);
+                    
+                    if (!groups || groups.length === 0) {
+                        grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; color: var(--gray-500); padding: 40px;">Нет групп</div>';
+                        return;
+                    }
+                    
+                    grid.innerHTML = groups.map(group => `
+                        <div class="card" style="margin: 0;">
+                            <div class="flex-between">
+                                <h3 style="font-size: 18px;">${group.name}</h3>
+                                <span class="badge badge-info">ID: ${group.id}</span>
+                            </div>
+                            <p style="color: var(--gray-500); font-size: 14px; margin: 8px 0;">
+                                Курс: ${courseMap[group.course_id] || `#${group.course_id}`}
+                            </p>
+                            <div class="flex gap-2" style="margin-top: 12px;">
+                                <button class="btn btn-secondary btn-sm" onclick="viewGroup(${group.id})">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                                <button class="btn btn-danger btn-sm" onclick="deleteGroup(${group.id})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                console.error('Error loading groups:', error);
+            }
+        }
+
+        async function createGroup() {
+            const token = localStorage.getItem('access_token');
+            const errorDiv = document.getElementById('groupError');
+            errorDiv.style.display = 'none';
+            
+            const name = document.getElementById('groupName').value.trim();
+            const courseId = document.getElementById('groupCourseId').value;
+            
+            if (!name) {
+                errorDiv.textContent = 'Введите название группы';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            if (!courseId) {
+                errorDiv.textContent = 'Выберите курс';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/groups', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ name, course_id: parseInt(courseId) })
+                });
+                
+                if (response.ok) {
+                    closeModal('addGroupModal');
+                    loadGroups();
+                    document.getElementById('addGroupForm').reset();
+                    showNotification('Группа создана!');
+                } else {
+                    const error = await response.json();
+                    errorDiv.textContent = error.detail || 'Ошибка создания группы';
+                    errorDiv.style.display = 'block';
+                }
+            } catch (error) {
+                errorDiv.textContent = 'Ошибка соединения с сервером';
+                errorDiv.style.display = 'block';
+            }
+        }
+
+        async function deleteGroup(id) {
+            if (!confirm('Удалить группу?')) return;
+            
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch(`/api/groups/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (response.ok) {
+                    loadGroups();
+                    showNotification('Группа удалена', 'info');
+                } else {
+                    const error = await response.json();
+                    alert(error.detail || 'Ошибка удаления');
+                }
+            } catch (error) {
+                alert('Ошибка соединения с сервером');
+            }
+        }
+
+        function viewGroup(id) {
+            showNotification(`Просмотр группы #${id} будет доступен в следующей версии`, 'info');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadCoursesForSelect();
+            loadGroups();
+        });
+    </script>
+</body>
+</html>

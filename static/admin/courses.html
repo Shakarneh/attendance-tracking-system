@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendancePro - Управление курсами</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <i class="fas fa-graduation-cap"></i>
+                <span>AttendancePro</span>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/admin/dashboard"><i class="fas fa-chart-pie"></i> Дашборд</a></li>
+                <li><a href="/admin/courses" class="active"><i class="fas fa-book"></i> Курсы</a></li>
+                <li><a href="/admin/groups"><i class="fas fa-users"></i> Группы</a></li>
+                <li><a href="/admin/students"><i class="fas fa-user-graduate"></i> Студенты</a></li>
+                <li><a href="/admin/teachers"><i class="fas fa-chalkboard-teacher"></i> Преподаватели</a></li>
+                <li><a href="/admin/schedule"><i class="fas fa-calendar-alt"></i> Расписание</a></li>
+                <li class="menu-divider"></li>
+                <li><a href="/admin/reports"><i class="fas fa-file-alt"></i> Отчеты</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">A</div>
+                    <div class="user-details">
+                        <div class="name" id="userName">Администратор</div>
+                        <div class="role">Администратор</div>
+                    </div>
+                    <button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1>Управление курсами</h1>
+                    <p>Создание и редактирование учебных курсов</p>
+                </div>
+                <div class="top-bar-actions">
+                    <button class="menu-toggle" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="flex gap-2">
+                    <button class="btn btn-primary" onclick="openModal('addCourseModal')">
+                        <i class="fas fa-plus"></i> Добавить курс
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fas fa-list"></i> Список курсов</h3>
+                    <span class="badge badge-info" id="courseCount">Загрузка...</span>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Название</th>
+                                <th>Описание</th>
+                                <th>Даты</th>
+                                <th>Занятий</th>
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody id="coursesBody">
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: var(--gray-500);">Загрузка...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Add Course Modal -->
+            <div class="modal-overlay" id="addCourseModal">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h3><i class="fas fa-plus-circle"></i> Добавить новый курс</h3>
+                        <button class="modal-close" onclick="closeModal('addCourseModal')">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="addCourseForm">
+                            <div id="courseError" class="alert alert-danger" style="display: none;"></div>
+                            <div class="form-group">
+                                <label>Название курса *</label>
+                                <input type="text" class="form-control" id="courseName" placeholder="Например: Программирование" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Описание</label>
+                                <textarea class="form-control" id="courseDescription" rows="3" placeholder="Краткое описание курса"></textarea>
+                            </div>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Дата начала *</label>
+                                    <input type="date" class="form-control" id="courseStartDate" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Дата окончания *</label>
+                                    <input type="date" class="form-control" id="courseEndDate" required>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Количество занятий</label>
+                                <input type="number" class="form-control" id="courseLessonCount" value="16" min="1" max="50">
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="closeModal('addCourseModal')">Отмена</button>
+                        <button class="btn btn-primary" onclick="createCourse()">Сохранить курс</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        const API = {
+            get: async (url) => {
+                const token = localStorage.getItem('access_token');
+                return fetch(url, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+            }
+        };
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            const d = new Date(dateStr);
+            return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function openModal(id) {
+            document.getElementById(id).style.display = 'flex';
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        function showNotification(msg) {
+            alert(msg);
+        }
+
+        function checkAuth() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.href = '/login';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        }
+
+        checkAuth();
+
+        (async function loadUserInfo() {
+            const token = localStorage.getItem('access_token');
+            if (token) {
+                try {
+                    const response = await API.get('/api/me');
+                    if (response.ok) {
+                        const user = await response.json();
+                        document.getElementById('userName').textContent = user.username;
+                        document.getElementById('userAvatar').textContent = user.username[0].toUpperCase();
+                    }
+                } catch (error) {
+                    console.error('Error loading user info:', error);
+                }
+            }
+        })();
+
+        document.querySelectorAll('.modal-overlay').forEach(el => {
+            el.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.style.display = 'none';
+                }
+            });
+        });
+
+        document.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const toggle = document.querySelector('.menu-toggle');
+            if (window.innerWidth <= 768 && !sidebar.contains(e.target) && !toggle?.contains(e.target)) {
+                sidebar.classList.remove('open');
+            }
+        });
+
+        async function loadCourses() {
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch('/api/courses', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    const courses = data.items || data || [];
+                    const tbody = document.getElementById('coursesBody');
+                    document.getElementById('courseCount').textContent = `${courses.length} курсов`;
+                    if (courses.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--gray-500);">Нет курсов</td></tr>';
+                        return;
+                    }
+                    tbody.innerHTML = courses.map(course => `
+                        <tr>
+                            <td>${course.id}</td>
+                            <td><strong>${course.name}</strong></td>
+                            <td>${course.description || '-'}</td>
+                            <td>${formatDate(course.start_date)} - ${formatDate(course.end_date)}</td>
+                            <td>${course.lesson_count || 0}</td>
+                            <td>
+                                <button class="btn btn-secondary btn-sm" onclick="editCourse(${course.id})"><i class="fas fa-edit"></i></button>
+                                <button class="btn btn-danger btn-sm" onclick="deleteCourse(${course.id})"><i class="fas fa-trash"></i></button>
+                            </td>
+                        </tr>
+                    `).join('');
+                }
+            } catch (error) {
+                console.error('Error loading courses:', error);
+            }
+        }
+
+        async function createCourse() {
+            const token = localStorage.getItem('access_token');
+            const errorDiv = document.getElementById('courseError');
+            errorDiv.style.display = 'none';
+            const data = {
+                name: document.getElementById('courseName').value.trim(),
+                description: document.getElementById('courseDescription').value.trim() || null,
+                start_date: document.getElementById('courseStartDate').value,
+                end_date: document.getElementById('courseEndDate').value,
+                lesson_count: parseInt(document.getElementById('courseLessonCount').value) || 0
+            };
+            if (!data.name) {
+                errorDiv.textContent = 'Введите название курса';
+                errorDiv.style.display = 'block';
+                return;
+            }
+            try {
+                const response = await fetch('/api/courses', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+                if (response.ok) {
+                    closeModal('addCourseModal');
+                    loadCourses();
+                    document.getElementById('addCourseForm').reset();
+                    showNotification('Курс успешно создан!');
+                } else {
+                    const error = await response.json();
+                    errorDiv.textContent = error.detail || 'Ошибка создания курса';
+                    errorDiv.style.display = 'block';
+                }
+            } catch (error) {
+                errorDiv.textContent = 'Ошибка соединения с сервером';
+                errorDiv.style.display = 'block';
+            }
+        }
+
+        async function deleteCourse(id) {
+            if (!confirm('Удалить курс?')) return;
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch(`/api/courses/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (response.ok) {
+                    loadCourses();
+                    showNotification('Курс удален');
+                } else {
+                    const error = await response.json();
+                    alert(error.detail || 'Ошибка удаления');
+                }
+            } catch (error) {
+                alert('Ошибка соединения с сервером');
+            }
+        }
+
+        function editCourse(id) {
+            showNotification('Редактирование будет доступно в следующей версии');
+        }
+
+        document.addEventListener('DOMContentLoaded', loadCourses);
+    </script>
+</body>
+</html>

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendancePro - Отчеты</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <i class="fas fa-graduation-cap"></i>
+                <span>AttendancePro</span>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/admin/dashboard"><i class="fas fa-chart-pie"></i> Дашборд</a></li>
+                <li><a href="/admin/courses"><i class="fas fa-book"></i> Курсы</a></li>
+                <li><a href="/admin/groups"><i class="fas fa-users"></i> Группы</a></li>
+                <li><a href="/admin/students"><i class="fas fa-user-graduate"></i> Студенты</a></li>
+                <li><a href="/admin/teachers"><i class="fas fa-chalkboard-teacher"></i> Преподаватели</a></li>
+                <li><a href="/admin/schedule"><i class="fas fa-calendar-alt"></i> Расписание</a></li>
+                <li class="menu-divider"></li>
+                <li><a href="/admin/reports" class="active"><i class="fas fa-file-alt"></i> Отчеты</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">A</div>
+                    <div class="user-details">
+                        <div class="name" id="userName">Администратор</div>
+                        <div class="role">Администратор</div>
+                    </div>
+                    <button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+        </nav>
+
+        <main class="main-content">
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1>Отчеты по посещаемости</h1>
+                    <p>Сводные отчеты и формирование допуска к зачету</p>
+                </div>
+                <div class="top-bar-actions">
+                    <button class="menu-toggle" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Курс *</label>
+                        <select class="form-control" id="reportCourse" onchange="loadReport()">
+                            <option value="">Выберите курс</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Группа</label>
+                        <select class="form-control" id="reportGroup">
+                            <option value="">Все группы</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Преподаватель</label>
+                        <select class="form-control" id="reportTeacher">
+                            <option value="">Все преподаватели</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>С даты</label>
+                        <input type="date" class="form-control" id="reportDateFrom">
+                    </div>
+                    <div class="form-group">
+                        <label>По дату</label>
+                        <input type="date" class="form-control" id="reportDateTo">
+                    </div>
+                    <div class="form-group">
+                        <label>Период (для Excel-отчёта)</label>
+                        <input type="month" class="form-control" id="reportMonth">
+                    </div>
+                </div>
+                <div class="mt-2 flex gap-2 flex-wrap">
+                    <button class="btn btn-primary" onclick="applyFilters()"><i class="fas fa-filter"></i> Применить фильтры</button>
+                    <button class="btn btn-secondary" onclick="resetFilters()"><i class="fas fa-undo"></i> Сбросить</button>
+                    <button class="btn btn-success" onclick="exportReportExcel()" style="margin-left: auto;">
+                        <i class="fas fa-file-excel"></i> Экспорт в Excel
+                    </button>
+                    <button class="btn btn-success" onclick="exportReport()">
+                        <i class="fas fa-file-csv"></i> Экспорт в CSV
+                    </button>
+                </div>
+            </div>
+
+            <div class="stats-grid" id="reportStats">
+                <div class="stat-card">
+                    <div class="stat-icon blue"><i class="fas fa-users"></i></div>
+                    <div class="stat-info">
+                        <h4>Всего студентов</h4>
+                        <div class="number" id="reportTotalStudents">-</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon green"><i class="fas fa-calendar-check"></i></div>
+                    <div class="stat-info">
+                        <h4>Проведено занятий</h4>
+                        <div class="number" id="reportTotalLessons">-</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon orange"><i class="fas fa-percent"></i></div>
+                    <div class="stat-info">
+                        <h4>Средняя посещаемость</h4>
+                        <div class="number" id="reportAvgAttendance">-</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon red"><i class="fas fa-exclamation-triangle"></i></div>
+                    <div class="stat-info">
+                        <h4>Не допущены к зачету</h4>
+                        <div class="number" id="reportNotAllowed">-</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fas fa-list"></i> Посещаемость студентов</h3>
+                    <button class="btn btn-primary btn-sm" onclick="generateFinalReport()">
+                        <i class="fas fa-file-pdf"></i> Сформировать отчет для зачета
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Студент</th>
+                                <th>Группа</th>
+                                <th>Присутствий</th>
+                                <th>Пропусков</th>
+                                <th>%</th>
+                                <th>Статус</th>
+                                <th>Допуск к зачету</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportBody">
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: var(--gray-500);">Загрузка данных...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        const API = {
+            get: async (url) => {
+                const token = localStorage.getItem('access_token');
+                return fetch(url, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+            }
+        };
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function showNotification(msg) {
+            alert(msg);
+        }
+
+        function checkAuth() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.href = '/login';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        }
+
+        checkAuth();
+
+        (async function loadUserInfo() {
+            const token = localStorage.getItem('access_token');
+            if (token) {
+                try {
+                    const response = await API.get('/api/me');
+                    if (response.ok) {
+                        const user = await response.json();
+                        document.getElementById('userName').textContent = user.username;
+                        document.getElementById('userAvatar').textContent = user.username[0].toUpperCase();
+                    }
+                } catch (error) {
+                    console.error('Error loading user info:', error);
+                }
+            }
+        })();
+
+        document.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const toggle = document.querySelector('.menu-toggle');
+            if (window.innerWidth <= 768 && !sidebar.contains(e.target) && !toggle?.contains(e.target)) {
+                sidebar.classList.remove('open');
+            }
+        });
+
+        async function loadReportFilters() {
+            const token = localStorage.getItem('access_token');
+            try {
+                const [coursesRes, groupsRes, teachersRes] = await Promise.all([
+                    fetch('/api/courses', { headers: { 'Authorization': `Bearer ${token}` } }),
+                    fetch('/api/groups', { headers: { 'Authorization': `Bearer ${token}` } }),
+                    fetch('/api/teachers', { headers: { 'Authorization': `Bearer ${token}` } })
+                ]);
+                if (coursesRes.ok) {
+                    const data = await coursesRes.json();
+                    const courses = data.items || data || [];
+                    const select = document.getElementById('reportCourse');
+                    select.innerHTML = '<option value="">Выберите курс</option>' + 
+                        courses.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                }
+                if (groupsRes.ok) {
+                    const groups = await groupsRes.json();
+                    const select = document.getElementById('reportGroup');
+                    select.innerHTML = '<option value="">Все группы</option>' + 
+                        groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+                }
+                if (teachersRes.ok) {
+                    const teachers = await teachersRes.json();
+                    const select = document.getElementById('reportTeacher');
+                    select.innerHTML = '<option value="">Все преподаватели</option>' + 
+                        teachers.map(t => `<option value="${t.id}">${t.full_name || t.username}</option>`).join('');
+                }
+            } catch (error) {
+                console.error('Error loading filters:', error);
+            }
+        }
+
+        async function loadReport() {
+            const tbody = document.getElementById('reportBody');
+            const courseId = document.getElementById('reportCourse').value;
+
+            if (!courseId) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--gray-500);">Выберите курс, чтобы построить отчёт</td></tr>';
+                document.getElementById('reportTotalStudents').textContent = '-';
+                document.getElementById('reportTotalLessons').textContent = '-';
+                document.getElementById('reportAvgAttendance').textContent = '-';
+                document.getElementById('reportNotAllowed').textContent = '-';
+                return;
+            }
+
+            const token = localStorage.getItem('access_token');
+            const params = new URLSearchParams({ course_id: courseId });
+            const groupId = document.getElementById('reportGroup').value;
+            const teacherId = document.getElementById('reportTeacher').value;
+            const dateFrom = document.getElementById('reportDateFrom').value;
+            const dateTo = document.getElementById('reportDateTo').value;
+            if (groupId) params.set('group_id', groupId);
+            if (teacherId) params.set('teacher_id', teacherId);
+            if (dateFrom) params.set('date_from', dateFrom);
+            if (dateTo) params.set('date_to', dateTo);
+
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--gray-500);">Загрузка данных...</td></tr>';
+
+            try {
+                const response = await fetch(`/api/reports/summary?${params.toString()}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!response.ok) {
+                    const err = await response.json().catch(() => ({}));
+                    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--danger);">${err.detail || 'Не удалось загрузить отчёт'}</td></tr>`;
+                    return;
+                }
+                const rows = await response.json();
+
+                document.getElementById('reportTotalStudents').textContent = rows.length;
+                document.getElementById('reportTotalLessons').textContent = rows.length ? Math.max(...rows.map(r => r.total_lessons)) : 0;
+                const avg = rows.length ? Math.round(rows.reduce((s, r) => s + r.percent, 0) / rows.length) : 0;
+                document.getElementById('reportAvgAttendance').textContent = avg + '%';
+                document.getElementById('reportNotAllowed').textContent = rows.filter(r => r.percent < 70).length;
+
+                if (!rows.length) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--gray-500);">Нет студентов, подходящих под фильтры</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = rows.map(r => {
+                    const isAllowed = r.percent >= 70;
+                    const fillClass = r.status_color === 'green' ? 'green' : r.status_color === 'yellow' ? 'yellow' : 'red';
+                    return `
+                        <tr>
+                            <td><strong>${r.full_name}</strong></td>
+                            <td>${r.group_name}</td>
+                            <td>${r.present_count}</td>
+                            <td>${r.absent_count}</td>
+                            <td>${r.percent}%</td>
+                            <td>
+                                <div class="progress-bar">
+                                    <div class="progress-fill ${fillClass}" style="width: ${r.percent}%"></div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge ${isAllowed ? 'badge-success' : 'badge-danger'}">
+                                    ${isAllowed ? 'Допущен' : 'Не допущен'}
+                                </span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error('Error loading report:', error);
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--danger);">Ошибка соединения с сервером</td></tr>';
+            }
+        }
+
+        function applyFilters() {
+            loadReport();
+        }
+
+        function resetFilters() {
+            document.getElementById('reportGroup').value = '';
+            document.getElementById('reportTeacher').value = '';
+            document.getElementById('reportDateFrom').value = '';
+            document.getElementById('reportDateTo').value = '';
+            loadReport();
+        }
+
+        async function exportReportExcel() {
+            const token = localStorage.getItem('access_token');
+            const params = new URLSearchParams();
+            const courseId = document.getElementById('reportCourse').value;
+            const groupId = document.getElementById('reportGroup').value;
+            const teacherId = document.getElementById('reportTeacher').value;
+            const month = document.getElementById('reportMonth').value;
+            if (courseId) params.set('course_id', courseId);
+            if (groupId) params.set('group_id', groupId);
+            if (teacherId) params.set('teacher_id', teacherId);
+            if (month) params.set('month', month);
+
+            try {
+                const response = await fetch(`/api/reports/export?${params.toString()}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!response.ok) {
+                    let detail = 'Не удалось сформировать отчет';
+                    try {
+                        const err = await response.json();
+                        detail = err.detail || detail;
+                    } catch (e) { /* ignore */ }
+                    showNotification(`❌ ${detail}`);
+                    return;
+                }
+                const blob = await response.blob();
+                const disposition = response.headers.get('Content-Disposition') || '';
+                const match = disposition.match(/filename="?([^"]+)"?/);
+                const filename = match ? match[1] : 'attendance_report.xlsx';
+
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+
+                showNotification('📊 Отчет экспортирован в Excel!');
+            } catch (error) {
+                console.error('Error exporting report:', error);
+                showNotification('❌ Ошибка соединения с сервером');
+            }
+        }
+
+        async function exportReport() {
+            const courseId = document.getElementById('reportCourse').value;
+            if (!courseId) {
+                showNotification('❌ Сначала выберите курс');
+                return;
+            }
+            const token = localStorage.getItem('access_token');
+            const params = new URLSearchParams({ course_id: courseId });
+            const groupId = document.getElementById('reportGroup').value;
+            const teacherId = document.getElementById('reportTeacher').value;
+            const dateFrom = document.getElementById('reportDateFrom').value;
+            const dateTo = document.getElementById('reportDateTo').value;
+            if (groupId) params.set('group_id', groupId);
+            if (teacherId) params.set('teacher_id', teacherId);
+            if (dateFrom) params.set('date_from', dateFrom);
+            if (dateTo) params.set('date_to', dateTo);
+
+            try {
+                const response = await fetch(`/api/reports/summary/export?${params.toString()}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!response.ok) {
+                    let detail = 'Не удалось сформировать отчет';
+                    try {
+                        const err = await response.json();
+                        detail = err.detail || detail;
+                    } catch (e) { /* ignore */ }
+                    showNotification(`❌ ${detail}`);
+                    return;
+                }
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'summary_report.csv';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+
+                showNotification('📊 Отчет экспортирован в CSV!');
+            } catch (error) {
+                console.error('Error exporting report:', error);
+                showNotification('❌ Ошибка соединения с сервером');
+            }
+        }
+
+        async function generateFinalReport() {
+            const courseId = document.getElementById('reportCourse').value;
+            if (!courseId) {
+                showNotification('❌ Сначала выберите курс');
+                return;
+            }
+            const thresholdInput = prompt('Порог посещаемости для допуска к зачёту, %:', '70');
+            if (thresholdInput === null) return;
+            const threshold = parseFloat(thresholdInput);
+            if (isNaN(threshold) || threshold < 0 || threshold > 100) {
+                showNotification('❌ Некорректный порог посещаемости');
+                return;
+            }
+
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch(`/api/reports/exam/export?course_id=${courseId}&threshold=${threshold}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!response.ok) {
+                    let detail = 'Не удалось сформировать отчет';
+                    try {
+                        const err = await response.json();
+                        detail = err.detail || detail;
+                    } catch (e) { /* ignore */ }
+                    showNotification(`❌ ${detail}`);
+                    return;
+                }
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'exam_report.xlsx';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+
+                showNotification('✅ Отчет для зачета сформирован!');
+            } catch (error) {
+                console.error('Error generating exam report:', error);
+                showNotification('❌ Ошибка соединения с сервером');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadReportFilters();
+            loadReport();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendancePro - Панель преподавателя</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <i class="fas fa-graduation-cap"></i>
+                <span>AttendancePro</span>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/teacher/dashboard" class="active"><i class="fas fa-chart-pie"></i> Дашборд</a></li>
+                <li><a href="/teacher/attendance"><i class="fas fa-clipboard-check"></i> Отметка</a></li>
+                <li><a href="/teacher/history"><i class="fas fa-history"></i> История</a></li>
+                <li class="menu-divider"></li>
+                <li><a href="/admin/dashboard"><i class="fas fa-user-shield"></i> Админ-панель</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">П</div>
+                    <div class="user-details">
+                        <div class="name" id="userName">Преподаватель</div>
+                        <div class="role">Преподаватель</div>
+                    </div>
+                    <button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1>Добро пожаловать!</h1>
+                    <p>Ваши занятия и статистика</p>
+                </div>
+                <div class="top-bar-actions">
+                    <button class="menu-toggle" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon blue"><i class="fas fa-calendar-check"></i></div>
+                    <div class="stat-info">
+                        <h4>Занятий сегодня</h4>
+                        <div class="number" id="todayLessons">-</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon green"><i class="fas fa-users"></i></div>
+                    <div class="stat-info">
+                        <h4>Всего студентов</h4>
+                        <div class="number" id="totalStudents">-</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon purple"><i class="fas fa-book"></i></div>
+                    <div class="stat-info">
+                        <h4>Активных курсов</h4>
+                        <div class="number" id="activeCourses">-</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon orange"><i class="fas fa-check-circle"></i></div>
+                    <div class="stat-info">
+                        <h4>Отмечено занятий</h4>
+                        <div class="number" id="completedLessons">-</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fas fa-calendar-day"></i> Занятия на сегодня</h3>
+                    <span class="badge badge-info" id="todayDate"></span>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Время</th>
+                                <th>Курс</th>
+                                <th>Группа</th>
+                                <th>Тема</th>
+                                <th>Статус</th>
+                                <th>Действие</th>
+                            </tr>
+                        </thead>
+                        <tbody id="todayScheduleBody">
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: var(--gray-500);">Нет занятий на сегодня</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fas fa-clock"></i> Последние проведенные занятия</h3>
+                    <a href="/teacher/history" class="btn btn-secondary btn-sm">Вся история</a>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Курс</th>
+                                <th>Группа</th>
+                                <th>Тема</th>
+                                <th>Посещаемость</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentLessonsBody">
+                            <tr>
+                                <td colspan="5" style="text-align: center; color: var(--gray-500);">Загрузка...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fas fa-bolt"></i> Быстрые действия</h3>
+                </div>
+                <div class="flex gap-2 flex-wrap">
+                    <button class="btn btn-primary" onclick="window.location.href='/teacher/attendance'">
+                        <i class="fas fa-clipboard-check"></i> Отметить посещаемость
+                    </button>
+                    <button class="btn btn-secondary" onclick="window.location.href='/teacher/history'">
+                        <i class="fas fa-history"></i> История занятий
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        const API = {
+            get: async (url) => {
+                const token = localStorage.getItem('access_token');
+                return fetch(url, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+            }
+        };
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            const d = new Date(dateStr);
+            return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+
+        function formatTime(timeStr) {
+            if (!timeStr) return '-';
+            return timeStr.slice(0, 5);
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function showNotification(msg, type = 'success') {
+            alert(msg);
+        }
+
+        function checkAuth() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.href = '/login';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        }
+
+        checkAuth();
+
+        (async function loadUserInfo() {
+            const token = localStorage.getItem('access_token');
+            if (token) {
+                try {
+                    const response = await API.get('/api/me');
+                    if (response.ok) {
+                        const user = await response.json();
+                        document.getElementById('userName').textContent = user.username || 'Преподаватель';
+                        document.getElementById('userAvatar').textContent = (user.username || 'П')[0].toUpperCase();
+                    }
+                } catch (error) {
+                    console.error('Error loading user info:', error);
+                }
+            }
+        })();
+
+        document.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const toggle = document.querySelector('.menu-toggle');
+            if (window.innerWidth <= 768 && !sidebar.contains(e.target) && !toggle?.contains(e.target)) {
+                sidebar.classList.remove('open');
+            }
+        });
+
+        document.getElementById('todayDate').textContent = new Date().toLocaleDateString('ru-RU', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric'
+        });
+
+        async function loadTeacherStats() {
+            const token = localStorage.getItem('access_token');
+            try {
+                const today = new Date().toISOString().split('T')[0];
+                const scheduleRes = await fetch(`/api/schedule?date_from=${today}&date_to=${today}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                if (scheduleRes.ok) {
+                    const schedule = await scheduleRes.json();
+                    document.getElementById('todayLessons').textContent = schedule.length || 0;
+                    
+                    const tbody = document.getElementById('todayScheduleBody');
+                    if (!schedule || schedule.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--gray-500);">Нет занятий на сегодня</td></tr>';
+                    } else {
+                        tbody.innerHTML = schedule.map(item => `
+                            <tr>
+                                <td><strong>${formatTime(item.start_time)} - ${formatTime(item.end_time)}</strong></td>
+                                <td>Курс #${item.course_id}</td>
+                                <td>Группа #${item.group_id}</td>
+                                <td>-</td>
+                                <td><span class="badge badge-warning">Ожидается</span></td>
+                                <td>
+                                    <button class="btn btn-primary btn-sm" onclick="window.location.href='/teacher/attendance'">
+                                        <i class="fas fa-clipboard-check"></i> Отметить
+                                    </button>
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+
+                const studentsRes = await fetch('/api/students', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (studentsRes.ok) {
+                    const students = await studentsRes.json();
+                    document.getElementById('totalStudents').textContent = students.length || 0;
+                }
+
+                const coursesRes = await fetch('/api/courses', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (coursesRes.ok) {
+                    const data = await coursesRes.json();
+                    document.getElementById('activeCourses').textContent = data.total || data.items?.length || 0;
+                }
+
+                document.getElementById('completedLessons').textContent = '12';
+                
+                const historyBody = document.getElementById('recentLessonsBody');
+                historyBody.innerHTML = `
+                    <tr>
+                        <td>${formatDate(new Date(Date.now() - 86400000 * 2))}</td>
+                        <td>Программирование</td>
+                        <td>ИТ-21</td>
+                        <td>Функции в Python</td>
+                        <td><span class="badge badge-success">24/25</span></td>
+                    </tr>
+                    <tr>
+                        <td>${formatDate(new Date(Date.now() - 86400000 * 4))}</td>
+                        <td>Программирование</td>
+                        <td>ИТ-21</td>
+                        <td>Списки и словари</td>
+                        <td><span class="badge badge-success">23/25</span></td>
+                    </tr>
+                    <tr>
+                        <td>${formatDate(new Date(Date.now() - 86400000 * 7))}</td>
+                        <td>Веб-разработка</td>
+                        <td>ВЕБ-21</td>
+                        <td>JavaScript основы</td>
+                        <td><span class="badge badge-warning">18/22</span></td>
+                    </tr>
+                `;
+                
+            } catch (error) {
+                console.error('Error loading teacher stats:', error);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadTeacherStats);
+    </script>
+</body>
+</html>

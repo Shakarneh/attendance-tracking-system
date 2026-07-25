@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AttendancePro - История занятий</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <i class="fas fa-graduation-cap"></i>
+                <span>AttendancePro</span>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/teacher/dashboard"><i class="fas fa-chart-pie"></i> Дашборд</a></li>
+                <li><a href="/teacher/attendance"><i class="fas fa-clipboard-check"></i> Отметка</a></li>
+                <li><a href="/teacher/history" class="active"><i class="fas fa-history"></i> История</a></li>
+                <li class="menu-divider"></li>
+                <li><a href="/admin/dashboard"><i class="fas fa-user-shield"></i> Админ-панель</a></li>
+            </ul>
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <div class="user-avatar" id="userAvatar">П</div>
+                    <div class="user-details">
+                        <div class="name" id="userName">Преподаватель</div>
+                        <div class="role">Преподаватель</div>
+                    </div>
+                    <button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="top-bar">
+                <div class="page-title">
+                    <h1>История проведенных занятий</h1>
+                    <p>Все занятия, которые вы провели</p>
+                </div>
+                <div class="top-bar-actions">
+                    <button class="menu-toggle" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="card">
+                <div class="flex gap-2 flex-wrap">
+                    <div class="search-box">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="historySearch" placeholder="Поиск по теме или группе (на этой странице)..." oninput="filterHistory()">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label style="font-size: 12px;">С даты</label>
+                        <input type="date" class="form-control" id="historyDateFrom" onchange="loadHistory(1)">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label style="font-size: 12px;">По дату</label>
+                        <input type="date" class="form-control" id="historyDateTo" onchange="loadHistory(1)">
+                    </div>
+                    <button class="btn btn-secondary btn-sm" onclick="resetFilters()">
+                        <i class="fas fa-undo"></i> Сбросить
+                    </button>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon blue"><i class="fas fa-calendar-check"></i></div>
+                    <div class="stat-info">
+                        <h4>Всего занятий</h4>
+                        <div class="number" id="totalHistoryLessons">-</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon green"><i class="fas fa-users"></i></div>
+                    <div class="stat-info">
+                        <h4>Всего студентов</h4>
+                        <div class="number" id="totalHistoryStudents">-</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon orange"><i class="fas fa-percent"></i></div>
+                    <div class="stat-info">
+                        <h4>Средняя посещаемость</h4>
+                        <div class="number" id="avgHistoryAttendance">-</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3><i class="fas fa-list"></i> Все занятия</h3>
+                    <span class="badge badge-info" id="historyCount">Загрузка...</span>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Курс</th>
+                                <th>Группа</th>
+                                <th>Тема</th>
+                                <th>Посещаемость</th>
+                                <th>Статус</th>
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyBody">
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: var(--gray-500);">Загрузка...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="flex gap-2" style="justify-content: center; padding: 16px;">
+                    <button class="btn btn-secondary btn-sm" id="historyPrevBtn" onclick="changePage(-1)"><i class="fas fa-chevron-left"></i> Назад</button>
+                    <span id="historyPageInfo" style="align-self: center; color: var(--gray-500);">Стр. 1</span>
+                    <button class="btn btn-secondary btn-sm" id="historyNextBtn" onclick="changePage(1)">Вперёд <i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>
+
+            <!-- View Lesson Modal -->
+            <div class="modal-overlay" id="viewLessonModal">
+                <div class="modal" style="max-width: 700px;">
+                    <div class="modal-header">
+                        <h3><i class="fas fa-eye"></i> Детали занятия</h3>
+                        <button class="modal-close" onclick="closeModal('viewLessonModal')">&times;</button>
+                    </div>
+                    <div class="modal-body" id="lessonDetails">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                            <div>
+                                <label style="font-weight: 600; color: var(--gray-600);">Дата:</label>
+                                <p id="viewDate">-</p>
+                            </div>
+                            <div>
+                                <label style="font-weight: 600; color: var(--gray-600);">Курс:</label>
+                                <p id="viewCourse">-</p>
+                            </div>
+                            <div>
+                                <label style="font-weight: 600; color: var(--gray-600);">Группа:</label>
+                                <p id="viewGroup">-</p>
+                            </div>
+                            <div>
+                                <label style="font-weight: 600; color: var(--gray-600);">Тема:</label>
+                                <p id="viewTopic">-</p>
+                            </div>
+                            <div style="grid-column: 1 / -1;">
+                                <label style="font-weight: 600; color: var(--gray-600);">Посещаемость:</label>
+                                <p id="viewAttendance">-</p>
+                            </div>
+                            <div style="grid-column: 1 / -1;">
+                                <label style="font-weight: 600; color: var(--gray-600);">Студенты:</label>
+                                <div id="viewStudents" style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="closeModal('viewLessonModal')">Закрыть</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/main.js"></script>
+    <script>
+        const API = {
+            get: async (url) => {
+                const token = localStorage.getItem('access_token');
+                return fetch(url, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+            }
+        };
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            const d = new Date(dateStr);
+            return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function openModal(id) {
+            document.getElementById(id).style.display = 'flex';
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        function showNotification(msg, type = 'success') {
+            alert(msg);
+        }
+
+        function checkAuth() {
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                window.location.href = '/login';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        }
+
+        checkAuth();
+
+        (async function loadUserInfo() {
+            const token = localStorage.getItem('access_token');
+            if (token) {
+                try {
+                    const response = await API.get('/api/me');
+                    if (response.ok) {
+                        const user = await response.json();
+                        document.getElementById('userName').textContent = user.username || 'Преподаватель';
+                        document.getElementById('userAvatar').textContent = (user.username || 'П')[0].toUpperCase();
+                    }
+                } catch (error) {
+                    console.error('Error loading user info:', error);
+                }
+            }
+        })();
+
+        document.querySelectorAll('.modal-overlay').forEach(el => {
+            el.addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.style.display = 'none';
+                }
+            });
+        });
+
+        document.addEventListener('click', function(e) {
+            const sidebar = document.getElementById('sidebar');
+            const toggle = document.querySelector('.menu-toggle');
+            if (window.innerWidth <= 768 && !sidebar.contains(e.target) && !toggle?.contains(e.target)) {
+                sidebar.classList.remove('open');
+            }
+        });
+
+        // HISTORY LOGIC
+        let historyItems = [];
+        let currentPage = 1;
+        let totalItems = 0;
+        const pageSize = 20;
+
+        async function loadHistory(page = 1) {
+            currentPage = page;
+            const tbody = document.getElementById('historyBody');
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--gray-500);">Загрузка...</td></tr>';
+
+            const token = localStorage.getItem('access_token');
+            const dateFrom = document.getElementById('historyDateFrom').value;
+            const dateTo = document.getElementById('historyDateTo').value;
+            const params = new URLSearchParams({ page });
+            if (dateFrom) params.set('date_from', dateFrom);
+            if (dateTo) params.set('date_to', dateTo);
+
+            try {
+                const response = await fetch(`/api/teacher/lessons/history?${params.toString()}`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!response.ok) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--danger);">Не удалось загрузить историю</td></tr>';
+                    return;
+                }
+                const data = await response.json();
+                historyItems = data.items;
+                totalItems = data.total;
+
+                document.getElementById('totalHistoryLessons').textContent = totalItems;
+                const totalStudents = historyItems.reduce((sum, it) => sum + it.total_students, 0);
+                document.getElementById('totalHistoryStudents').textContent = totalStudents;
+                const withStudents = historyItems.filter(it => it.total_students > 0);
+                const avgAttendance = withStudents.length
+                    ? Math.round(withStudents.reduce((sum, it) => sum + (it.present_count / it.total_students * 100), 0) / withStudents.length)
+                    : 0;
+                document.getElementById('avgHistoryAttendance').textContent = avgAttendance + '%';
+
+                document.getElementById('historyPageInfo').textContent = `Стр. ${currentPage} из ${Math.max(1, Math.ceil(totalItems / pageSize))}`;
+                document.getElementById('historyPrevBtn').disabled = currentPage <= 1;
+                document.getElementById('historyNextBtn').disabled = currentPage * pageSize >= totalItems;
+
+                filterHistory();
+            } catch (error) {
+                console.error('Error loading history:', error);
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--danger);">Ошибка соединения с сервером</td></tr>';
+            }
+        }
+
+        function changePage(delta) {
+            const next = currentPage + delta;
+            if (next < 1 || (delta > 0 && (next - 1) * pageSize >= totalItems)) return;
+            loadHistory(next);
+        }
+
+        function renderHistory(data) {
+            const tbody = document.getElementById('historyBody');
+            document.getElementById('historyCount').textContent = `${totalItems} занятий`;
+
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--gray-500);">Нет занятий</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(item => {
+                const attendancePercent = item.total_students ? Math.round((item.present_count / item.total_students) * 100) : 0;
+                const badgeClass = attendancePercent >= 80 ? 'badge-success' : attendancePercent >= 60 ? 'badge-warning' : 'badge-danger';
+
+                return `
+                    <tr>
+                        <td><strong>${formatDate(item.date)}</strong></td>
+                        <td>${item.course_name}</td>
+                        <td>${item.group_name}</td>
+                        <td>${item.topic || '-'}</td>
+                        <td><span class="badge ${badgeClass}">${item.present_count}/${item.total_students}</span></td>
+                        <td><span class="badge badge-success">${item.status}</span></td>
+                        <td>
+                            <button class="btn btn-secondary btn-sm" onclick="viewLesson(${item.id})">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function filterHistory() {
+            const search = document.getElementById('historySearch').value.toLowerCase();
+            const filtered = historyItems.filter(item =>
+                !search ||
+                (item.topic || '').toLowerCase().includes(search) ||
+                item.group_name.toLowerCase().includes(search) ||
+                item.course_name.toLowerCase().includes(search)
+            );
+            renderHistory(filtered);
+        }
+
+        function resetFilters() {
+            document.getElementById('historySearch').value = '';
+            document.getElementById('historyDateFrom').value = '';
+            document.getElementById('historyDateTo').value = '';
+            loadHistory(1);
+        }
+
+        async function viewLesson(id) {
+            const token = localStorage.getItem('access_token');
+            try {
+                const response = await fetch(`/api/lessons/${id}/attendance`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!response.ok) {
+                    showNotification('❌ Не удалось загрузить детали занятия');
+                    return;
+                }
+                const data = await response.json();
+                const item = historyItems.find(h => h.id === id);
+
+                document.getElementById('viewDate').textContent = item ? formatDate(item.date) : '-';
+                document.getElementById('viewCourse').textContent = item ? item.course_name : '-';
+                document.getElementById('viewGroup').textContent = item ? item.group_name : '-';
+                document.getElementById('viewTopic').textContent = data.topic || '-';
+
+                const present = data.students.filter(s => s.present === true).length;
+                const total = data.students.length;
+                document.getElementById('viewAttendance').textContent = total
+                    ? `${present} из ${total} (${Math.round(present / total * 100)}%)`
+                    : 'Нет студентов';
+
+                const studentsDiv = document.getElementById('viewStudents');
+                studentsDiv.innerHTML = data.students.map(s => {
+                    const bg = s.present === true ? '#DCFCE7' : s.present === false ? '#FEE2E2' : 'var(--gray-100)';
+                    return `<span style="padding: 4px 12px; background: ${bg}; border-radius: 16px; font-size: 13px;">${s.full_name}</span>`;
+                }).join('');
+
+                openModal('viewLessonModal');
+            } catch (error) {
+                console.error('Error viewing lesson:', error);
+                showNotification('❌ Ошибка соединения с сервером');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadHistory(1);
+        });
+    </script>
+</body>
+</html>

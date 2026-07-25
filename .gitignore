@@ -216,3 +216,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project database (SQLite)
+attendance.db
+*.db
+*.db-journal
+CLAUDE.md
